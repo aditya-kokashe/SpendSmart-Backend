@@ -1,0 +1,3 @@
+com\spendsmart\payment\controller\PaymentControllerTest.class
+com\spendsmart\payment\service\RazorpayServiceTest.class
+com\spendsmart\payment\exception\GlobalExceptionHandlerTest.class

@@ -1,0 +1,3 @@
+com\spendsmart\income\controller\IncomeControllerTest.class
+com\spendsmart\income\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\income\service\IncomeServiceImplTest.class

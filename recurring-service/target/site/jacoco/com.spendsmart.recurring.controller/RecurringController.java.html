@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecurringController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">recurring-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.recurring.controller</a> &gt; <span class="el_source">RecurringController.java</span></div><h1>RecurringController.java</h1><pre class="source lang-java linenums">package com.spendsmart.recurring.controller;
+
+import com.spendsmart.recurring.dto.RecurringRuleRequest;
+import com.spendsmart.recurring.entity.RecurringRule;
+import com.spendsmart.recurring.service.RecurringRuleService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/recurring&quot;)
+<span class="fc" id="L19">@RequiredArgsConstructor</span>
+<span class="fc" id="L20">@Slf4j</span>
+@Tag(name = &quot;Recurring Management&quot;, description = &quot;APIs for managing recurring rules&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class RecurringController {
+
+    private final RecurringRuleService recurringRuleService;
+
+    private void validateEmailHeader(String email) {
+<span class="pc bpc" id="L28" title="1 of 4 branches missed.">        if (email == null || email.isEmpty()) {</span>
+<span class="fc" id="L29">            log.error(&quot;Missing X-User-Email header&quot;);</span>
+<span class="fc" id="L30">            throw new RuntimeException(&quot;Missing X-User-Email header. Use API Gateway or provide header manually (e.g., user@example.com)&quot;);</span>
+        }
+<span class="fc" id="L32">    }</span>
+
+    private Long getUserIdFromHeader(String userId) {
+<span class="pc bpc" id="L35" title="2 of 4 branches missed.">        if (userId == null || userId.trim().isEmpty()) {</span>
+<span class="nc" id="L36">            log.error(&quot;Missing X-User-Id header&quot;);</span>
+<span class="nc" id="L37">            throw new RuntimeException(&quot;Missing X-User-Id header. Use API Gateway or provide header manually&quot;);</span>
+        }
+        try {
+<span class="fc" id="L40">            return Long.parseLong(userId);</span>
+<span class="nc" id="L41">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L42">            log.error(&quot;Invalid X-User-Id header: {}&quot;, userId);</span>
+<span class="nc" id="L43">            throw new RuntimeException(&quot;Invalid X-User-Id header format&quot;);</span>
+        }
+    }
+
+    @PostMapping
+    @Operation(summary = &quot;Create a new recurring rule&quot;)
+    public RecurringRule createRecurringRule(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @Valid @RequestBody RecurringRuleRequest request) {
+
+<span class="fc" id="L56">        validateEmailHeader(email);</span>
+<span class="fc" id="L57">        Long parsedUserId = getUserIdFromHeader(userId);</span>
+<span class="fc" id="L58">        log.info(&quot;Creating recurring rule for user: {} (ID: {})&quot;, email, parsedUserId);</span>
+<span class="fc" id="L59">        return recurringRuleService.addRecurringRule(email, parsedUserId, request);</span>
+    }
+
+    @GetMapping
+    @Operation(summary = &quot;Get all recurring rules for user&quot;)
+    public List&lt;RecurringRule&gt; getRecurringRules(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId) {
+
+<span class="fc" id="L70">        validateEmailHeader(email);</span>
+<span class="fc" id="L71">        Long parsedUserId = getUserIdFromHeader(userId);</span>
+<span class="fc" id="L72">        log.info(&quot;Retrieving recurring rules for user: {} (ID: {})&quot;, email, parsedUserId);</span>
+<span class="fc" id="L73">        return recurringRuleService.getRecurringRules(parsedUserId);</span>
+    }
+
+    @PutMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Update recurring rule&quot;)
+    public RecurringRule updateRecurringRule(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id,
+            @Valid @RequestBody RecurringRuleRequest request) {
+
+<span class="fc" id="L86">        validateEmailHeader(email);</span>
+<span class="fc" id="L87">        Long parsedUserId = getUserIdFromHeader(userId);</span>
+<span class="fc" id="L88">        log.info(&quot;Updating recurring rule {} for user: {} (ID: {})&quot;, id, email, parsedUserId);</span>
+<span class="fc" id="L89">        return recurringRuleService.updateRecurringRule(id, parsedUserId, request);</span>
+    }
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Delete recurring rule&quot;)
+    public void deleteRecurringRule(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id) {
+
+<span class="fc" id="L101">        validateEmailHeader(email);</span>
+<span class="fc" id="L102">        Long parsedUserId = getUserIdFromHeader(userId);</span>
+<span class="fc" id="L103">        log.info(&quot;Deleting recurring rule {} for user: {} (ID: {})&quot;, id, email, parsedUserId);</span>
+<span class="fc" id="L104">        recurringRuleService.deleteRecurringRule(id, parsedUserId);</span>
+<span class="fc" id="L105">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

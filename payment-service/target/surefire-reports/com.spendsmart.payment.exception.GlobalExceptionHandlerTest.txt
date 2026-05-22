@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.spendsmart.payment.exception.GlobalExceptionHandlerTest
+-------------------------------------------------------------------------------
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.799 s -- in com.spendsmart.payment.exception.GlobalExceptionHandlerTest

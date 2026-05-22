@@ -1,0 +1,3 @@
+com\spendsmart\expense\service\ExpenseServiceImplTest.class
+com\spendsmart\expense\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\expense\controller\ExpenseControllerTest.class

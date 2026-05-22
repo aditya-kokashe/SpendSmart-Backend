@@ -1,0 +1,4 @@
+com\spendsmart\admin\controller\AdminControllerTest.class
+com\spendsmart\admin\util\AdminValidationUtilTest.class
+com\spendsmart\admin\service\impl\AdminServiceImplTest.class
+com\spendsmart\admin\exception\GlobalExceptionHandlerTest.class

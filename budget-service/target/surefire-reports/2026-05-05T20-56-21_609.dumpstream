@@ -1,0 +1,5 @@
+# Created at 2026-05-05T20:56:21.999
+Boot Manifest-JAR contains absolute paths in classpath 'E:\new SprintProject\backend\budget-service\target\test-classes'
+Hint: <argLine>-Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
+'other' has different root
+

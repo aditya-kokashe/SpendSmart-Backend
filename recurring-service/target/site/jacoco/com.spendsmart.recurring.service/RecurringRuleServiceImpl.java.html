@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecurringRuleServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">recurring-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.recurring.service</a> &gt; <span class="el_source">RecurringRuleServiceImpl.java</span></div><h1>RecurringRuleServiceImpl.java</h1><pre class="source lang-java linenums">package com.spendsmart.recurring.service;
+
+import com.spendsmart.recurring.client.ExpenseServiceClient;
+import com.spendsmart.recurring.client.IncomeServiceClient;
+import com.spendsmart.recurring.client.NotificationServiceClient;
+import com.spendsmart.recurring.dto.RecurringRuleRequest;
+import com.spendsmart.recurring.entity.RecurringRule;
+import com.spendsmart.recurring.entity.RecurringSchedule;
+import com.spendsmart.recurring.exception.RecurringException;
+import com.spendsmart.recurring.repository.RecurringRuleRepository;
+import com.spendsmart.recurring.repository.RecurringScheduleRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+<span class="fc" id="L25">@RequiredArgsConstructor</span>
+<span class="fc" id="L26">@Slf4j</span>
+public class RecurringRuleServiceImpl implements RecurringRuleService {
+
+    private final RecurringRuleRepository recurringRuleRepository;
+    private final RecurringScheduleRepository recurringScheduleRepository;
+    private final IncomeServiceClient incomeServiceClient;
+    private final ExpenseServiceClient expenseServiceClient;
+    private final NotificationServiceClient notificationServiceClient;
+
+    @Override
+    @Transactional
+    public RecurringRule addRecurringRule(String userEmail, Long userId, RecurringRuleRequest request) {
+<span class="fc" id="L38">        log.info(&quot;Adding recurring rule for user: {} (ID: {})&quot;, userEmail, userId);</span>
+
+<span class="fc" id="L40">        RecurringRule recurringRule = new RecurringRule();</span>
+<span class="fc" id="L41">        recurringRule.setUserId(userId);</span>
+<span class="fc" id="L42">        recurringRule.setUserEmail(userEmail); // Store email for scheduled task</span>
+<span class="fc" id="L43">        recurringRule.setName(request.getName());</span>
+<span class="fc" id="L44">        recurringRule.setType(request.getType());</span>
+<span class="fc" id="L45">        recurringRule.setAmount(request.getAmount());</span>
+<span class="fc" id="L46">        recurringRule.setCategoryId(request.getCategoryId());</span>
+<span class="fc" id="L47">        recurringRule.setFrequency(request.getFrequency());</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        recurringRule.setStartDate(request.getStartDate() != null ? request.getStartDate() : LocalDate.now());</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        recurringRule.setNextDate((request.getStartDate() != null ? request.getStartDate() : LocalDate.now()).atStartOfDay());</span>
+<span class="fc" id="L50">        recurringRule.setEndDate(request.getEndDate());</span>
+<span class="fc" id="L51">        recurringRule.setLastExecutionDate(null);</span>
+<span class="fc" id="L52">        recurringRule.setActive(true);</span>
+<span class="fc" id="L53">        recurringRule.setCreatedAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L55">        RecurringRule savedRule = recurringRuleRepository.save(recurringRule);</span>
+<span class="fc" id="L56">        log.info(&quot;Recurring rule added successfully with ID: {}&quot;, savedRule.getId());</span>
+
+<span class="fc" id="L58">        return savedRule;</span>
+    }
+
+    @Override
+    public List&lt;RecurringRule&gt; getRecurringRules(Long userId) {
+<span class="fc" id="L63">        log.info(&quot;Retrieving recurring rules for user ID: {}&quot;, userId);</span>
+<span class="fc" id="L64">        return recurringRuleRepository.findByUserId(userId);</span>
+    }
+
+    @Override
+    @Transactional
+    public RecurringRule updateRecurringRule(Long id, Long userId, RecurringRuleRequest request) {
+<span class="fc" id="L70">        log.info(&quot;Updating recurring rule {} for user ID: {}&quot;, id, userId);</span>
+
+<span class="fc" id="L72">        RecurringRule recurringRule = recurringRuleRepository.findById(id)</span>
+<span class="fc" id="L73">                .orElseThrow(() -&gt; new RecurringException(&quot;Recurring rule not found&quot;));</span>
+
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (!recurringRule.getUserId().equals(userId)) {</span>
+<span class="fc" id="L76">            throw new SecurityException(&quot;Unauthorized to update this recurring rule&quot;);</span>
+        }
+
+<span class="fc" id="L79">        recurringRule.setName(request.getName());</span>
+<span class="fc" id="L80">        recurringRule.setType(request.getType());</span>
+<span class="fc" id="L81">        recurringRule.setAmount(request.getAmount());</span>
+<span class="fc" id="L82">        recurringRule.setCategoryId(request.getCategoryId());</span>
+<span class="fc" id="L83">        recurringRule.setFrequency(request.getFrequency());</span>
+<span class="fc" id="L84">        recurringRule.setEndDate(request.getEndDate());</span>
+
+<span class="fc" id="L86">        RecurringRule updatedRule = recurringRuleRepository.save(recurringRule);</span>
+<span class="fc" id="L87">        log.info(&quot;Recurring rule updated successfully with ID: {}&quot;, id);</span>
+
+<span class="fc" id="L89">        return updatedRule;</span>
+    }
+
+    @Override
+    @Transactional
+    public void deleteRecurringRule(Long id, Long userId) {
+<span class="fc" id="L95">        log.info(&quot;Deleting recurring rule {} for user ID: {}&quot;, id, userId);</span>
+
+<span class="fc" id="L97">        RecurringRule recurringRule = recurringRuleRepository.findById(id)</span>
+<span class="fc" id="L98">                .orElseThrow(() -&gt; new RecurringException(&quot;Recurring rule not found&quot;));</span>
+
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (!recurringRule.getUserId().equals(userId)) {</span>
+<span class="fc" id="L101">            throw new SecurityException(&quot;Unauthorized to delete this recurring rule&quot;);</span>
+        }
+
+<span class="fc" id="L104">        recurringRuleRepository.delete(recurringRule);</span>
+<span class="fc" id="L105">        log.info(&quot;Recurring rule deleted successfully with ID: {}&quot;, id);</span>
+<span class="fc" id="L106">    }</span>
+
+    @Scheduled(cron = &quot;0 0 0 * * ?&quot;) // Run daily at midnight
+    @Transactional
+    public void processRecurringRules() {
+<span class="fc" id="L111">        log.info(&quot;Processing recurring rules - Started at: {}&quot;, LocalDateTime.now());</span>
+
+<span class="fc" id="L113">        List&lt;RecurringRule&gt; activeRules = recurringRuleRepository.findByActive(true);</span>
+        
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        for (RecurringRule rule : activeRules) {</span>
+            try {
+                // Check if rule has expired
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">                if (rule.getEndDate() != null &amp;&amp; LocalDate.now().isAfter(rule.getEndDate())) {</span>
+<span class="fc" id="L119">                    log.info(&quot;Recurring rule {} has expired, deactivating&quot;, rule.getId());</span>
+<span class="fc" id="L120">                    rule.setActive(false);</span>
+<span class="fc" id="L121">                    recurringRuleRepository.save(rule);</span>
+<span class="fc" id="L122">                    continue;</span>
+                }
+
+                // Check if it's time to execute
+<span class="pc bpc" id="L126" title="1 of 4 branches missed.">                if (rule.getNextDate().isBefore(LocalDateTime.now()) || rule.getNextDate().isEqual(LocalDateTime.now())) {</span>
+<span class="fc" id="L127">                    log.info(&quot;Processing recurring rule ID: {} for user: {}&quot;, rule.getId(), rule.getUserId());</span>
+                    
+                    // Duplicate prevention: check if already executed
+<span class="pc bpc" id="L130" title="1 of 4 branches missed.">                    if (rule.getLastExecutionDate() != null &amp;&amp; rule.getLastExecutionDate().isAfter(rule.getNextDate().minusMinutes(1))) {</span>
+<span class="fc" id="L131">                        log.warn(&quot;Skipping recurring rule {} - already executed at {}&quot;, rule.getId(), rule.getLastExecutionDate());</span>
+<span class="fc" id="L132">                        updateNextDate(rule);</span>
+<span class="fc" id="L133">                        recurringRuleRepository.save(rule);</span>
+<span class="fc" id="L134">                        continue;</span>
+                    }
+                    
+                    // Get user email for service calls (stored in entity)
+<span class="fc" id="L138">                    String userEmail = rule.getUserEmail();</span>
+                    
+                    // Create execution record
+<span class="fc" id="L141">                    RecurringSchedule schedule = new RecurringSchedule();</span>
+<span class="fc" id="L142">                    schedule.setUserEmail(userEmail);</span>
+<span class="fc" id="L143">                    schedule.setRecurringRuleId(rule.getId());</span>
+<span class="fc" id="L144">                    schedule.setTaskName(rule.getName());</span>
+<span class="fc" id="L145">                    schedule.setTaskType(rule.getType() + &quot;_CREATION&quot;);</span>
+<span class="fc" id="L146">                    schedule.setScheduledDate(rule.getNextDate().toLocalDate().toString());</span>
+<span class="fc" id="L147">                    schedule.setScheduledTime(rule.getNextDate().toLocalTime().toString());</span>
+<span class="fc" id="L148">                    schedule.setStatus(&quot;PENDING&quot;);</span>
+<span class="fc" id="L149">                    schedule.setRetryCount(0);</span>
+<span class="fc" id="L150">                    schedule.setIsAutoGenerated(true);</span>
+<span class="fc" id="L151">                    schedule = recurringScheduleRepository.save(schedule);</span>
+                    
+                    try {
+                        // Create transaction based on type
+<span class="fc bfc" id="L155" title="All 2 branches covered.">                        if (&quot;INCOME&quot;.equals(rule.getType())) {</span>
+<span class="fc" id="L156">                            createIncomeTransaction(rule, userEmail);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                        } else if (&quot;EXPENSE&quot;.equals(rule.getType())) {</span>
+<span class="fc" id="L158">                            createExpenseTransaction(rule, userEmail);</span>
+                        }
+                        
+                        // Update execution record to success
+<span class="fc" id="L162">                        schedule.setStatus(&quot;COMPLETED&quot;);</span>
+<span class="fc" id="L163">                        schedule.setExecutionResult(&quot;SUCCESS&quot;);</span>
+<span class="fc" id="L164">                        schedule.setLastExecutionDate(LocalDateTime.now().toString());</span>
+<span class="fc" id="L165">                        recurringScheduleRepository.save(schedule);</span>
+                        
+                        // Send success notification
+<span class="fc" id="L168">                        sendNotification(rule.getUserId(), rule.getUserEmail(), rule.getName(), rule.getType(), &quot;SUCCESS&quot;, null);</span>
+                        
+                        // Update execution date
+<span class="fc" id="L171">                        rule.setLastExecutionDate(LocalDateTime.now());</span>
+                        
+                        // Update next date based on frequency
+<span class="fc" id="L174">                        updateNextDate(rule);</span>
+                        
+<span class="fc" id="L176">                        recurringRuleRepository.save(rule);</span>
+<span class="fc" id="L177">                        log.info(&quot;Recurring rule {} processed successfully&quot;, rule.getId());</span>
+<span class="fc" id="L178">                    } catch (Exception e) {</span>
+                        // Update execution record to failed
+<span class="fc" id="L180">                        schedule.setStatus(&quot;FAILED&quot;);</span>
+<span class="fc" id="L181">                        schedule.setExecutionResult(&quot;FAILED&quot;);</span>
+<span class="fc" id="L182">                        schedule.setErrorMessage(e.getMessage());</span>
+<span class="fc" id="L183">                        schedule.setLastExecutionDate(LocalDateTime.now().toString());</span>
+<span class="fc" id="L184">                        recurringScheduleRepository.save(schedule);</span>
+                        
+                        // Send failure notification
+<span class="fc" id="L187">                        sendNotification(rule.getUserId(), rule.getUserEmail(), rule.getName(), rule.getType(), &quot;FAILED&quot;, e.getMessage());</span>
+                        
+<span class="fc" id="L189">                        log.error(&quot;Failed to process recurring rule {}: {}&quot;, rule.getId(), e.getMessage(), e);</span>
+<span class="fc" id="L190">                    }</span>
+                }
+<span class="nc" id="L192">            } catch (Exception e) {</span>
+<span class="nc" id="L193">                log.error(&quot;Unexpected error processing recurring rule {}: {}&quot;, rule.getId(), e.getMessage(), e);</span>
+<span class="fc" id="L194">            }</span>
+<span class="fc" id="L195">        }</span>
+        
+<span class="fc" id="L197">        log.info(&quot;Processing recurring rules - Completed at: {}&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L198">    }</span>
+
+    private void createIncomeTransaction(RecurringRule rule, String userEmail) {
+<span class="fc" id="L201">        Map&lt;String, Object&gt; incomeRequest = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L202">        incomeRequest.put(&quot;amount&quot;, rule.getAmount());</span>
+<span class="fc" id="L203">        incomeRequest.put(&quot;categoryId&quot;, rule.getCategoryId());</span>
+<span class="fc" id="L204">        incomeRequest.put(&quot;source&quot;, rule.getName());</span>
+<span class="fc" id="L205">        incomeRequest.put(&quot;description&quot;, &quot;Recurring: &quot; + rule.getName());</span>
+<span class="fc" id="L206">        incomeRequest.put(&quot;isRecurring&quot;, true);</span>
+<span class="fc" id="L207">        incomeRequest.put(&quot;date&quot;, LocalDate.now());</span>
+        
+<span class="fc" id="L209">        incomeServiceClient.createIncome(incomeRequest, String.valueOf(rule.getUserId()), userEmail);</span>
+<span class="fc" id="L210">        log.info(&quot;Created income transaction for rule ID: {}&quot;, rule.getId());</span>
+<span class="fc" id="L211">    }</span>
+
+    private void createExpenseTransaction(RecurringRule rule, String userEmail) {
+<span class="fc" id="L214">        Map&lt;String, Object&gt; expenseRequest = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L215">        expenseRequest.put(&quot;amount&quot;, rule.getAmount());</span>
+<span class="fc" id="L216">        expenseRequest.put(&quot;categoryId&quot;, rule.getCategoryId());</span>
+<span class="fc" id="L217">        expenseRequest.put(&quot;description&quot;, &quot;Recurring: &quot; + rule.getName());</span>
+<span class="fc" id="L218">        expenseRequest.put(&quot;paymentMethod&quot;, &quot;AUTO&quot;);</span>
+<span class="fc" id="L219">        expenseRequest.put(&quot;date&quot;, LocalDate.now());</span>
+        
+<span class="fc" id="L221">        expenseServiceClient.createExpense(expenseRequest, String.valueOf(rule.getUserId()), userEmail);</span>
+<span class="fc" id="L222">        log.info(&quot;Created expense transaction for rule ID: {}&quot;, rule.getId());</span>
+<span class="fc" id="L223">    }</span>
+
+    private void updateNextDate(RecurringRule rule) {
+<span class="fc" id="L226">        LocalDateTime nextDate = rule.getNextDate();</span>
+        
+<span class="fc bfc" id="L228" title="All 5 branches covered.">        switch (rule.getFrequency().toUpperCase()) {</span>
+            case &quot;DAILY&quot;:
+<span class="fc" id="L230">                nextDate = nextDate.plusDays(1);</span>
+<span class="fc" id="L231">                break;</span>
+            case &quot;WEEKLY&quot;:
+<span class="fc" id="L233">                nextDate = nextDate.plusWeeks(1);</span>
+<span class="fc" id="L234">                break;</span>
+            case &quot;MONTHLY&quot;:
+<span class="fc" id="L236">                nextDate = nextDate.plusMonths(1);</span>
+<span class="fc" id="L237">                break;</span>
+            case &quot;YEARLY&quot;:
+<span class="fc" id="L239">                nextDate = nextDate.plusYears(1);</span>
+<span class="fc" id="L240">                break;</span>
+            default:
+<span class="fc" id="L242">                log.warn(&quot;Unknown frequency: {} for rule ID: {}&quot;, rule.getFrequency(), rule.getId());</span>
+<span class="fc" id="L243">                return;</span>
+        }
+        
+        // Check if next date exceeds end date
+<span class="pc bpc" id="L247" title="2 of 4 branches missed.">        if (rule.getEndDate() != null &amp;&amp; nextDate.toLocalDate().isAfter(rule.getEndDate())) {</span>
+<span class="nc" id="L248">            log.info(&quot;Next execution date {} exceeds end date {}, deactivating rule {}&quot;, nextDate, rule.getEndDate(), rule.getId());</span>
+<span class="nc" id="L249">            rule.setActive(false);</span>
+        } else {
+<span class="fc" id="L251">            rule.setNextDate(nextDate);</span>
+        }
+        
+<span class="fc" id="L254">        log.info(&quot;Updated next date to {} for rule ID: {}&quot;, nextDate, rule.getId());</span>
+<span class="fc" id="L255">    }</span>
+    
+    private void sendNotification(Long userId, String userEmail, String ruleName, String type, String status, String errorMessage) {
+        try {
+<span class="fc" id="L259">            Map&lt;String, Object&gt; notificationRequest = new HashMap&lt;&gt;();</span>
+            
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            if (&quot;SUCCESS&quot;.equals(status)) {</span>
+<span class="fc" id="L262">                notificationRequest.put(&quot;title&quot;, &quot;Recurring Executed&quot;);</span>
+<span class="fc" id="L263">                notificationRequest.put(&quot;message&quot;, String.format(&quot;Recurring '%s' (%s) executed successfully.&quot;, ruleName, type));</span>
+<span class="fc" id="L264">                notificationRequest.put(&quot;type&quot;, &quot;INFO&quot;);</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">                notificationRequest.put(&quot;category&quot;, &quot;EXPENSE&quot;.equals(type) ? &quot;EXPENSE&quot; : &quot;SYSTEM&quot;);</span>
+            } else {
+<span class="fc" id="L267">                notificationRequest.put(&quot;title&quot;, &quot;Recurring Failed&quot;);</span>
+<span class="fc" id="L268">                notificationRequest.put(&quot;message&quot;, String.format(&quot;Recurring '%s' (%s) failed: %s&quot;, ruleName, type, errorMessage));</span>
+<span class="fc" id="L269">                notificationRequest.put(&quot;type&quot;, &quot;ERROR&quot;);</span>
+<span class="fc" id="L270">                notificationRequest.put(&quot;category&quot;, &quot;SYSTEM&quot;);</span>
+            }
+            
+<span class="fc" id="L273">            notificationRequest.put(&quot;isRead&quot;, false);</span>
+            
+<span class="fc" id="L275">            notificationServiceClient.createNotification(String.valueOf(userId), userEmail, notificationRequest);</span>
+<span class="fc" id="L276">            log.info(&quot;Sent {} notification for recurring rule: {}&quot;, status, ruleName);</span>
+<span class="nc" id="L277">        } catch (Exception e) {</span>
+<span class="nc" id="L278">            log.error(&quot;Failed to send notification for recurring rule {}: {}&quot;, ruleName, e.getMessage(), e);</span>
+<span class="fc" id="L279">        }</span>
+<span class="fc" id="L280">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

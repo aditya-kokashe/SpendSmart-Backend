@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BudgetController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">budget-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.budget.controller</a> &gt; <span class="el_source">BudgetController.java</span></div><h1>BudgetController.java</h1><pre class="source lang-java linenums">package com.spendsmart.budget.controller;
+
+import com.spendsmart.budget.dto.BudgetRequest;
+import com.spendsmart.budget.dto.BudgetResponse;
+import com.spendsmart.budget.entity.Budget;
+import com.spendsmart.budget.repository.BudgetRepository;
+import com.spendsmart.budget.service.BudgetService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping(&quot;/api/budgets&quot;)
+<span class="fc" id="L23">@RequiredArgsConstructor</span>
+<span class="fc" id="L24">@Slf4j</span>
+@Tag(name = &quot;Budget Management&quot;, description = &quot;APIs for managing budgets&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class BudgetController {
+
+    private final BudgetService budgetService;
+    private final BudgetRepository budgetRepository;
+
+    private void validateEmailHeader(String email) {
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">        if (email == null || email.isEmpty()) {</span>
+<span class="fc" id="L34">            log.error(&quot;Missing X-User-Email header&quot;);</span>
+<span class="fc" id="L35">            throw new IllegalArgumentException(&quot;Missing X-User-Email header. Use API Gateway or provide header manually (e.g., user@example.com)&quot;);</span>
+        }
+<span class="fc" id="L37">    }</span>
+
+    private void validateAdminRole(String role) {
+<span class="nc bnc" id="L40" title="All 2 branches missed.">        if (!&quot;ADMIN&quot;.equals(role)) {</span>
+<span class="nc" id="L41">            log.error(&quot;Access denied for role: {}&quot;, role);</span>
+<span class="nc" id="L42">            throw new RuntimeException(&quot;Access Denied: ADMIN role required&quot;);</span>
+        }
+<span class="nc" id="L44">    }</span>
+
+    @PostMapping
+    @Operation(summary = &quot;Create a new budget&quot;)
+    public Budget createBudget(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @Valid @RequestBody BudgetRequest request) {
+
+<span class="fc" id="L55">        validateEmailHeader(email);</span>
+<span class="fc" id="L56">        log.info(&quot;Creating budget for user: {}&quot;, email);</span>
+<span class="fc" id="L57">        return budgetService.addBudget(email, request);</span>
+    }
+
+    @GetMapping
+    @Operation(summary = &quot;Get all budgets for user&quot;)
+    public List&lt;BudgetResponse&gt; getBudgets(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId) {
+
+<span class="fc" id="L68">        validateEmailHeader(email);</span>
+<span class="fc" id="L69">        log.info(&quot;Retrieving budgets for user: {}&quot;, email);</span>
+<span class="fc" id="L70">        return budgetService.getBudgets(email);</span>
+    }
+
+    @PutMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Update budget&quot;)
+    public Budget updateBudget(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id,
+            @Valid @RequestBody BudgetRequest request) {
+
+<span class="fc" id="L83">        validateEmailHeader(email);</span>
+<span class="fc" id="L84">        log.info(&quot;Updating budget {} for user: {}&quot;, id, email);</span>
+<span class="fc" id="L85">        return budgetService.updateBudget(id, email, request);</span>
+    }
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Delete budget&quot;)
+    public void deleteBudget(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id) {
+
+<span class="fc" id="L97">        validateEmailHeader(email);</span>
+<span class="fc" id="L98">        log.info(&quot;Deleting budget {} for user: {}&quot;, id, email);</span>
+<span class="fc" id="L99">        budgetService.deleteBudget(id, email);</span>
+<span class="fc" id="L100">    }</span>
+
+    @PutMapping(&quot;/update-spent/{userId}/{categoryId}/{amount}/{date}&quot;)
+    @Operation(summary = &quot;Update spent amount for budget&quot;)
+    public void updateSpentAmount(
+            @PathVariable Long userId,
+            @PathVariable Long categoryId,
+            @PathVariable Double amount,
+            @PathVariable String date,
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email) {
+
+<span class="fc" id="L112">        validateEmailHeader(email);</span>
+<span class="fc" id="L113">        log.info(&quot;Updating spent amount for user: {}, category: {}, amount: {}, date: {}&quot;, userId, categoryId, amount, date);</span>
+<span class="fc" id="L114">        budgetService.updateSpentAmount(userId, categoryId, amount, date, email);</span>
+<span class="fc" id="L115">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

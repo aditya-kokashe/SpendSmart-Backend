@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OtpServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.auth.service</a> &gt; <span class="el_source">OtpServiceImpl.java</span></div><h1>OtpServiceImpl.java</h1><pre class="source lang-java linenums">package com.spendsmart.auth.service;
+
+import com.spendsmart.auth.entity.OtpVerification;
+import com.spendsmart.auth.repository.OtpRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+@Service
+<span class="fc" id="L15">@RequiredArgsConstructor</span>
+<span class="fc" id="L16">@Slf4j</span>
+public class OtpServiceImpl implements OtpService {
+
+    private final OtpRepository otpRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
+
+    private static final int OTP_LENGTH = 6;
+    private static final int OTP_EXPIRY_MINUTES = 5;
+    private static final int MAX_ATTEMPTS = 5;
+
+    @Override
+    public String generateOtp() {
+        //SecureRandom is cryptographically secure and not predictable
+<span class="fc" id="L30">        SecureRandom random = new SecureRandom();</span>
+<span class="fc" id="L31">        StringBuilder otp = new StringBuilder();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        for (int i = 0; i &lt; OTP_LENGTH; i++) {</span>
+<span class="fc" id="L33">            otp.append(random.nextInt(10));     //OTP CREATION</span>
+        }
+<span class="fc" id="L35">        return otp.toString();</span>
+    }
+
+    
+    @Override
+    public String hashOtp(String otp) {
+<span class="fc" id="L41">        return passwordEncoder.encode(otp);     //BCrypt Safe</span>
+    }
+
+
+    @Override
+    public void createAndSendOtp(String email, String purpose) {
+        //Delete any existing unverified OTP for this email
+<span class="fc" id="L48">        otpRepository.deleteByEmail(email);</span>
+
+<span class="fc" id="L50">        String plainOtp = generateOtp();</span>
+<span class="fc" id="L51">        String hashedOtp = hashOtp(plainOtp);</span>
+
+        //CREATE OTP ENTITY
+<span class="fc" id="L54">        OtpVerification otpVerification = new OtpVerification();</span>
+<span class="fc" id="L55">        otpVerification.setEmail(email);</span>
+<span class="fc" id="L56">        otpVerification.setOtp(hashedOtp);</span>
+<span class="fc" id="L57">        otpVerification.setExpiryTime(LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));</span>
+<span class="fc" id="L58">        otpVerification.setAttempts(0);</span>
+<span class="fc" id="L59">        otpVerification.setVerified(false);</span>
+<span class="fc" id="L60">        otpVerification.setCreatedAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L62">        otpRepository.save(otpVerification);    //OTP now stored in DB</span>
+
+        // Send OTP email
+<span class="fc" id="L65">        String subject = &quot;Your OTP Code&quot;;</span>
+<span class="fc" id="L66">        String message = String.format(&quot;Your OTP is: %s. It will expire in %d minutes.&quot;, plainOtp, OTP_EXPIRY_MINUTES);</span>
+        
+        try {
+
+            //SEND EMAIL
+<span class="fc" id="L71">            emailService.sendEmail(email, subject, message);</span>
+
+<span class="fc" id="L73">            log.info(&quot;OTP sent successfully to: {}&quot;, email);</span>
+<span class="fc" id="L74">        } catch (Exception e) {</span>
+<span class="fc" id="L75">            log.error(&quot;Failed to send OTP email to: {}&quot;, email, e);</span>
+<span class="fc" id="L76">            throw new RuntimeException(&quot;Failed to send OTP email&quot;);</span>
+<span class="fc" id="L77">        }</span>
+<span class="fc" id="L78">    }</span>
+
+
+    @Override
+    public boolean verifyOtp(String plainOtp, String hashedOtp) {
+<span class="fc" id="L83">        return passwordEncoder.matches(plainOtp, hashedOtp);    //OTP COMPARISON</span>
+    }
+
+
+    @Override
+    public boolean validateOtp(String email, String plainOtp) {
+
+        //FIND ACTIVE OTP ; Gets unverified OTP only
+<span class="fc" id="L91">        Optional&lt;OtpVerification&gt; otpOpt = otpRepository.findByEmailAndVerifiedFalse(email);</span>
+        
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (otpOpt.isEmpty()) {</span>
+<span class="fc" id="L94">            log.warn(&quot;No valid OTP found for email: {}&quot;, email);</span>
+<span class="fc" id="L95">            return false;</span>
+        }
+
+<span class="fc" id="L98">        OtpVerification otpVerification = otpOpt.get();</span>
+
+        //Check if expired
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (LocalDateTime.now().isAfter(otpVerification.getExpiryTime())) {</span>
+<span class="fc" id="L102">            log.warn(&quot;OTP expired for email: {}&quot;, email);</span>
+<span class="fc" id="L103">            otpRepository.delete(otpVerification);</span>
+<span class="fc" id="L104">            return false;</span>
+        }
+
+        //Check max attempts ; Protection against brute-force guessing
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (otpVerification.getAttempts() &gt;= MAX_ATTEMPTS) {</span>
+<span class="fc" id="L109">            log.warn(&quot;Max attempts reached for email: {}&quot;, email);</span>
+<span class="fc" id="L110">            otpRepository.delete(otpVerification);</span>
+<span class="fc" id="L111">            return false;</span>
+        }
+
+        //Verify OTP Method
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (verifyOtp(plainOtp, otpVerification.getOtp())) {</span>
+<span class="fc" id="L116">            otpVerification.setVerified(true);</span>
+<span class="fc" id="L117">            otpRepository.save(otpVerification);</span>
+<span class="fc" id="L118">            log.info(&quot;OTP verified successfully for email: {}&quot;, email);</span>
+<span class="fc" id="L119">            return true;</span>
+        } else {
+<span class="fc" id="L121">            otpVerification.setAttempts(otpVerification.getAttempts() + 1);</span>
+<span class="fc" id="L122">            otpRepository.save(otpVerification);</span>
+<span class="fc" id="L123">            log.warn(&quot;Invalid OTP attempt for email: {}, attempts: {}&quot;, email, otpVerification.getAttempts());</span>
+<span class="fc" id="L124">            return false;</span>
+        }
+    }
+
+    @Override
+    public void resendOtp(String email) {
+<span class="fc" id="L130">        createAndSendOtp(email, &quot;RESEND&quot;);</span>
+<span class="fc" id="L131">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

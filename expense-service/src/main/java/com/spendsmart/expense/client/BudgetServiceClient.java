@@ -1,0 +1,19 @@
+package com.spendsmart.expense.client;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+
+@FeignClient(name = "budget-service")
+public interface BudgetServiceClient {
+
+    @PutMapping("/api/budgets/update-spent/{userId}/{categoryId}/{amount}/{date}")
+    void updateSpentAmount(
+        @PathVariable Long userId,
+        @PathVariable Long categoryId,
+        @PathVariable Double amount,
+        @PathVariable String date,
+        @RequestHeader("X-User-Email") String userEmail
+    );
+}

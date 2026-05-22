@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">admin-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.admin.controller</a> &gt; <span class="el_source">AdminController.java</span></div><h1>AdminController.java</h1><pre class="source lang-java linenums">package com.spendsmart.admin.controller;
+
+import com.spendsmart.admin.dto.*;
+import com.spendsmart.admin.service.AdminService;
+import com.spendsmart.admin.util.AdminValidationUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/admin&quot;)
+<span class="fc" id="L18">@RequiredArgsConstructor</span>
+<span class="fc" id="L19">@Slf4j</span>
+@Tag(name = &quot;Admin Management&quot;, description = &quot;APIs for admin operations&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class AdminController {
+
+    private final AdminService adminService;
+    private final AdminValidationUtil adminValidationUtil;
+
+    // ==================== USER MANAGEMENT ====================
+
+    @GetMapping(&quot;/users&quot;)
+    @Operation(summary = &quot;Get all users (admin only)&quot;)
+    public List&lt;UserDTO&gt; getAllUsers(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization,
+            @Parameter(description = &quot;Page number (optional, default: 0)&quot;)
+            @RequestParam(defaultValue = &quot;0&quot;) Integer page,
+            @Parameter(description = &quot;Page size (optional, default: 1000)&quot;)
+            @RequestParam(defaultValue = &quot;1000&quot;) Integer size) {
+
+<span class="fc" id="L43">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="fc" id="L44">        log.info(&quot;Admin {} requesting all users (page={}, size={})&quot;, email, page, size);</span>
+<span class="fc" id="L45">        return adminService.getAllUsers(email, role, page, size);</span>
+    }
+
+    @PutMapping(&quot;/users/{id}/status&quot;)
+    @Operation(summary = &quot;Update user status (admin only)&quot;)
+    public void updateUserStatus(
+            @PathVariable Long id,
+            @RequestBody String status,
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="fc" id="L60">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="fc" id="L61">        log.info(&quot;Admin {} updating status for user {} to {}&quot;, email, id, status);</span>
+<span class="fc" id="L62">        adminService.updateUserStatus(id, status, email, role);</span>
+<span class="fc" id="L63">    }</span>
+
+    @DeleteMapping(&quot;/users/{id}&quot;)
+    @Operation(summary = &quot;Delete user (admin only)&quot;)
+    public void deleteUser(
+            @PathVariable Long id,
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="fc" id="L76">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="fc" id="L77">        log.info(&quot;Admin {} deleting user {}&quot;, email, id);</span>
+<span class="fc" id="L78">        adminService.deleteUser(id, email, role);</span>
+<span class="fc" id="L79">    }</span>
+
+    // ==================== CATEGORY MANAGEMENT ====================
+
+    @GetMapping(&quot;/categories&quot;)
+    @Operation(summary = &quot;Get all categories (admin only)&quot;)
+    public List&lt;CategoryDTO&gt; getAllCategories(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="nc" id="L93">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="nc" id="L94">        log.info(&quot;Admin {} requesting all categories&quot;, email);</span>
+<span class="nc" id="L95">        return adminService.getAllCategories(email, role);</span>
+    }
+
+    @GetMapping(&quot;/categories/user/{userEmail}&quot;)
+    @Operation(summary = &quot;Get categories for specific user (admin only)&quot;)
+    public List&lt;CategoryDTO&gt; getUserCategories(
+            @PathVariable String userEmail,
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="nc" id="L109">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="nc" id="L110">        log.info(&quot;Admin {} requesting categories for user: {}&quot;, email, userEmail);</span>
+<span class="nc" id="L111">        return adminService.getUserCategories(email, role, userEmail);</span>
+    }
+
+    @DeleteMapping(&quot;/categories/{id}&quot;)
+    @Operation(summary = &quot;Delete any category (admin only)&quot;)
+    public void deleteAnyCategory(
+            @PathVariable Long id,
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="nc" id="L125">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="nc" id="L126">        log.info(&quot;Admin {} deleting category {}&quot;, email, id);</span>
+<span class="nc" id="L127">        adminService.deleteAnyCategory(id, email, role);</span>
+<span class="nc" id="L128">    }</span>
+
+    // ==================== ANALYTICS ====================
+
+    @GetMapping(&quot;/dashboard&quot;)
+    @Operation(summary = &quot;Get admin dashboard statistics&quot;)
+    public AdminDashboardResponse getDashboard(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @Parameter(description = &quot;JWT token for authorization&quot;)
+            @RequestHeader(value = &quot;Authorization&quot;, required = false) String authorization) {
+
+<span class="fc" id="L142">        adminValidationUtil.validateAdminAccess(email, role, authorization);</span>
+<span class="fc" id="L143">        log.info(&quot;Admin {} requesting dashboard&quot;, email);</span>
+<span class="fc" id="L144">        return adminService.getDashboard(email, role);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

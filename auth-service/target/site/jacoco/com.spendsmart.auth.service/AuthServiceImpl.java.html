@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">auth-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.auth.service</a> &gt; <span class="el_source">AuthServiceImpl.java</span></div><h1>AuthServiceImpl.java</h1><pre class="source lang-java linenums">package com.spendsmart.auth.service;
+
+import com.spendsmart.auth.client.NotificationClient;
+import com.spendsmart.auth.dto.*;
+import com.spendsmart.auth.entity.User;
+import com.spendsmart.auth.repository.UserRepository;
+import com.spendsmart.auth.security.JwtUtil;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+<span class="fc" id="L14">@RequiredArgsConstructor</span>
+<span class="fc" id="L15">@Slf4j</span>
+public class AuthServiceImpl implements AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final NotificationClient notificationClient;
+    private final EmailService emailService;
+    private final OtpService otpService;
+
+    @Override
+    public AuthResponse register(RegisterRequest request) {
+
+        //CHECK EXISTING USER
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (userRepository.findByEmail(request.getEmail()).isPresent()) {</span>
+<span class="fc" id="L30">            throw new RuntimeException(&quot;User already exists&quot;);</span>
+        }
+
+        //Validate name
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        if (request.getName() == null || request.getName().trim().isEmpty()) {</span>
+<span class="fc" id="L35">            throw new RuntimeException(&quot;Name is required&quot;);</span>
+        }
+
+        //CREATE Temporary USER OBJECT; not in DB yet
+<span class="fc" id="L39">        User user = new User();</span>
+<span class="fc" id="L40">        user.setName(request.getName().trim());</span>
+<span class="fc" id="L41">        user.setEmail(request.getEmail());</span>
+<span class="fc" id="L42">        user.setPassword(passwordEncoder.encode(request.getPassword()));    //PASSWORD ENCODING</span>
+<span class="fc" id="L43">        user.setRole(&quot;USER&quot;);</span>
+<span class="fc" id="L44">        user.setProvider(&quot;LOCAL&quot;);</span>
+<span class="fc" id="L45">        user.setIsVerified(false);</span>
+<span class="fc" id="L46">        user.setIsActive(true);</span>
+
+<span class="fc" id="L48">        userRepository.save(user);   //SAVE USER</span>
+
+<span class="fc" id="L50">        log.info(&quot;Triggering email after registration for: {}&quot;, user.getEmail());</span>
+
+        //Send email to admin about new user registration
+        try {
+<span class="fc" id="L54">            String adminEmail = System.getenv(&quot;ADMIN_EMAIL&quot;);</span>
+<span class="pc bpc" id="L55" title="2 of 4 branches missed.">            if (adminEmail == null || adminEmail.isEmpty()) {</span>
+<span class="nc" id="L56">                adminEmail = &quot;adityakokashe007@gmail.com&quot;;     //fallback</span>
+            }
+<span class="fc" id="L58">            log.info(&quot;Sending registration email to admin: {}&quot;, adminEmail);</span>
+            
+<span class="fc" id="L60">            String emailSubject = &quot;New User Registered&quot;;</span>
+<span class="fc" id="L61">            String emailMessage = &quot;User registered: &quot; + user.getEmail();</span>
+            
+<span class="fc" id="L63">            emailService.sendEmail(adminEmail, emailSubject, emailMessage);</span>
+<span class="fc" id="L64">            log.info(&quot;Registration email sent successfully&quot;);</span>
+<span class="fc" id="L65">        } catch (Exception e) {</span>
+            //Log error but don't break registration
+<span class="fc" id="L67">            log.error(&quot;Failed to send registration email&quot;, e);</span>
+<span class="fc" id="L68">        }</span>
+
+        //Send notification to admin about new user registration
+        try {
+<span class="fc" id="L72">            String adminEmail = System.getenv(&quot;ADMIN_EMAIL&quot;);</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">            if (adminEmail == null || adminEmail.isEmpty()) {</span>
+<span class="nc" id="L74">                adminEmail = &quot;adityakokashe007@gmail.com&quot;;     //fallback</span>
+            }
+<span class="fc" id="L76">            log.info(&quot;Sending registration notification to admin: {}&quot;, adminEmail);</span>
+            
+<span class="fc" id="L78">            NotificationRequest notificationRequest = new NotificationRequest();</span>
+<span class="fc" id="L79">            notificationRequest.setTitle(&quot;New User Registered&quot;);</span>
+<span class="fc" id="L80">            notificationRequest.setMessage(&quot;User registered: &quot; + user.getEmail());</span>
+<span class="fc" id="L81">            notificationRequest.setType(&quot;INFO&quot;);</span>
+<span class="fc" id="L82">            notificationRequest.setCategory(&quot;SYSTEM&quot;);</span>
+<span class="fc" id="L83">            notificationRequest.setIsRead(false);</span>
+
+<span class="fc" id="L85">            notificationClient.createNotification(adminEmail, notificationRequest);</span>
+<span class="fc" id="L86">            log.info(&quot;Registration notification sent successfully&quot;);</span>
+<span class="fc" id="L87">        } catch (Exception e) {</span>
+            //Log error but don't break registration
+<span class="fc" id="L89">            log.error(&quot;Failed to send registration notification&quot;, e);</span>
+<span class="fc" id="L90">        }</span>
+
+        //Send OTP to user for email verification
+        try {
+<span class="fc" id="L94">            otpService.createAndSendOtp(user.getEmail(), &quot;REGISTRATION&quot;);</span>
+<span class="fc" id="L95">            log.info(&quot;OTP sent to user for registration: {}&quot;, user.getEmail());</span>
+<span class="fc" id="L96">        } catch (Exception e) {</span>
+<span class="fc" id="L97">            log.error(&quot;Failed to send OTP for registration&quot;, e);</span>
+            //Don't break registration if OTP fails
+<span class="fc" id="L99">        }</span>
+
+        //Return OTP_REQUIRED status instead of JWT
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        String displayName = user.getName() != null ? user.getName() : &quot;User&quot;;</span>
+<span class="fc" id="L103">        return new AuthResponse(null, user.getEmail(), displayName, user.getRole(), &quot;OTP_REQUIRED&quot;, &quot;OTP sent to your email for verification&quot;);</span>
+    }
+
+    @Override
+    public AuthResponse login(LoginRequest request) {
+
+<span class="fc" id="L109">        User user = userRepository.findByEmail(request.getEmail())</span>
+<span class="fc" id="L110">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {</span>
+<span class="fc" id="L113">            throw new SecurityException(&quot;Invalid password&quot;);</span>
+        }
+
+        //Check if user is active
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">        if (user.getIsActive() != null &amp;&amp; !user.getIsActive()) {</span>
+<span class="fc" id="L118">            throw new SecurityException(&quot;Account is deactivated&quot;);</span>
+        }
+
+        //Generate JWT token immediately
+<span class="fc" id="L122">        String token = jwtUtil.generateToken(user.getEmail(), user.getRole(), user.getName(), user.getId());</span>
+
+        //Send login success email
+        try {
+<span class="fc" id="L126">            emailService.sendEmail(user.getEmail(), &quot;Login Successful&quot;, &quot;You have successfully logged in to SpendSmart&quot;);</span>
+<span class="fc" id="L127">            log.info(&quot;Login success email sent to: {}&quot;, user.getEmail());</span>
+<span class="fc" id="L128">        } catch (Exception e) {</span>
+<span class="fc" id="L129">            log.error(&quot;Failed to send login success email&quot;, e);</span>
+<span class="fc" id="L130">        }</span>
+
+        //Return JWT with SUCCESS status
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        String displayName = user.getName() != null ? user.getName() : &quot;User&quot;;</span>
+<span class="fc" id="L134">        return new AuthResponse(token, user.getEmail(), displayName, user.getRole(), &quot;SUCCESS&quot;, &quot;Login successful&quot;);</span>
+    }
+
+    @Override
+    public AuthResponse verifyOtp(OtpVerifyRequest request) {
+<span class="fc" id="L139">        User user = userRepository.findByEmail(request.getEmail())</span>
+<span class="fc" id="L140">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+        //Validate OTP
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (!otpService.validateOtp(request.getEmail(), request.getOtp())) {</span>
+<span class="fc" id="L144">            throw new SecurityException(&quot;Invalid or expired OTP&quot;);</span>
+        }
+
+        //Mark user as verified
+<span class="fc" id="L148">        user.setIsVerified(true);</span>
+<span class="fc" id="L149">        userRepository.save(user);</span>
+
+        //Generate JWT token
+<span class="fc" id="L152">        String token = jwtUtil.generateToken(user.getEmail(), user.getRole(), user.getName(), user.getId());</span>
+
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        String displayName = user.getName() != null ? user.getName() : &quot;User&quot;;</span>
+<span class="fc" id="L155">        return new AuthResponse(token, user.getEmail(), displayName, user.getRole(), &quot;SUCCESS&quot;, &quot;Email verified successfully&quot;);</span>
+    }
+
+    @Override
+    public void resendOtp(String email) {
+<span class="fc" id="L160">        User user = userRepository.findByEmail(email)</span>
+<span class="fc" id="L161">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+<span class="fc" id="L163">        otpService.resendOtp(email);</span>
+<span class="fc" id="L164">        log.info(&quot;OTP resent to: {}&quot;, email);</span>
+<span class="fc" id="L165">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

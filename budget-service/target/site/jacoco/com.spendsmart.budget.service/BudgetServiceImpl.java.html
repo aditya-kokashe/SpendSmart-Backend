@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BudgetServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">budget-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.budget.service</a> &gt; <span class="el_source">BudgetServiceImpl.java</span></div><h1>BudgetServiceImpl.java</h1><pre class="source lang-java linenums">package com.spendsmart.budget.service;
+
+import com.spendsmart.budget.client.CategoryServiceClient;
+import com.spendsmart.budget.client.ExpenseServiceClient;
+import com.spendsmart.budget.client.NotificationServiceClient;
+import com.spendsmart.budget.dto.BudgetRequest;
+import com.spendsmart.budget.dto.BudgetResponse;
+import com.spendsmart.budget.dto.CategoryDTO;
+import com.spendsmart.budget.dto.NotificationRequest;
+import com.spendsmart.budget.entity.Budget;
+import com.spendsmart.budget.exception.BudgetException;
+import com.spendsmart.budget.repository.BudgetRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+<span class="fc" id="L29">@RequiredArgsConstructor</span>
+<span class="fc" id="L30">@Slf4j</span>
+public class BudgetServiceImpl implements BudgetService {
+
+    private final BudgetRepository budgetRepository;
+    private final CategoryServiceClient categoryServiceClient;
+    private final ExpenseServiceClient expenseServiceClient;
+    private final NotificationServiceClient notificationServiceClient;
+
+    @Override
+    @Transactional
+    public Budget addBudget(String userEmail, BudgetRequest request) {
+<span class="fc" id="L41">        log.info(&quot;Adding budget for user: {}&quot;, userEmail);</span>
+
+<span class="fc" id="L43">        Long userId = getUserIdFromHeader();</span>
+<span class="fc" id="L44">        Long categoryId = request.getCategoryId();</span>
+
+        // Handle custom category creation
+<span class="fc bfc" id="L47" title="All 4 branches covered.">        if (request.getCustomCategoryName() != null &amp;&amp; !request.getCustomCategoryName().trim().isEmpty()) {</span>
+            try {
+<span class="fc" id="L49">                CategoryDTO newCategory = new CategoryDTO();</span>
+<span class="fc" id="L50">                newCategory.setName(request.getCustomCategoryName());</span>
+<span class="fc" id="L51">                newCategory.setType(&quot;EXPENSE&quot;);</span>
+<span class="fc" id="L52">                CategoryDTO createdCategory = categoryServiceClient.createCategory(userEmail, newCategory);</span>
+<span class="fc" id="L53">                categoryId = createdCategory.getId();</span>
+<span class="fc" id="L54">                log.info(&quot;Created custom category with ID: {}&quot;, categoryId);</span>
+<span class="fc" id="L55">            } catch (Exception e) {</span>
+<span class="fc" id="L56">                log.error(&quot;Failed to create custom category: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L57">                throw new RuntimeException(&quot;Failed to create custom category&quot;);</span>
+<span class="fc" id="L58">            }</span>
+        }
+
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (categoryId == null) {</span>
+<span class="fc" id="L62">            throw new IllegalArgumentException(&quot;Category ID is required&quot;);</span>
+        }
+
+        // Validate category exists
+        try {
+<span class="fc" id="L67">            categoryServiceClient.getCategoryById(userEmail, categoryId);</span>
+<span class="fc" id="L68">        } catch (Exception e) {</span>
+<span class="fc" id="L69">            throw new IllegalArgumentException(&quot;Invalid category ID: &quot; + categoryId, e);</span>
+<span class="fc" id="L70">        }</span>
+
+        // Set default time period to current month if not provided
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : YearMonth.now().atDay(1);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        LocalDate endDate = request.getEndDate() != null ? request.getEndDate() : YearMonth.now().atEndOfMonth();</span>
+
+<span class="fc" id="L76">        Budget budget = new Budget();</span>
+<span class="fc" id="L77">        budget.setUserId(userId);</span>
+<span class="fc" id="L78">        budget.setName(request.getName());</span>
+<span class="fc" id="L79">        budget.setAmount(request.getAmount());</span>
+<span class="fc" id="L80">        budget.setCategoryId(categoryId);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        budget.setAlertThreshold(request.getAlertThreshold() != null ? request.getAlertThreshold() : request.getAmount() * 0.8);</span>
+<span class="fc" id="L82">        budget.setStartDate(startDate);</span>
+<span class="fc" id="L83">        budget.setEndDate(endDate);</span>
+<span class="fc" id="L84">        budget.setSpent(0.0);</span>
+<span class="fc" id="L85">        budget.setCreatedAt(java.time.LocalDateTime.now());</span>
+<span class="fc" id="L86">        budget.setUpdatedAt(java.time.LocalDateTime.now());</span>
+<span class="fc" id="L87">        budget.setActive(true);</span>
+
+        // Initial sync with existing expenses for the period
+        try {
+<span class="fc" id="L91">            List&lt;ExpenseServiceClient.ExpenseDTO&gt; expenses = expenseServiceClient.getExpensesByUserAndCategory(</span>
+                userId, categoryId, startDate, endDate, userEmail);
+            
+<span class="fc" id="L94">            double totalSpent = expenses.stream()</span>
+<span class="fc" id="L95">                .mapToDouble(ExpenseServiceClient.ExpenseDTO::getAmount)</span>
+<span class="fc" id="L96">                .sum();</span>
+            
+<span class="fc" id="L98">            budget.setSpent(totalSpent);</span>
+<span class="fc" id="L99">            log.info(&quot;Initial budget sync: found {} expenses totaling {} for period {} to {}&quot;, </span>
+<span class="fc" id="L100">                expenses.size(), totalSpent, startDate, endDate);</span>
+<span class="fc" id="L101">        } catch (Exception e) {</span>
+<span class="fc" id="L102">            log.warn(&quot;Failed to sync initial expenses for budget, starting with 0 spent: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L103">            budget.setSpent(0.0);</span>
+<span class="fc" id="L104">        }</span>
+
+<span class="fc" id="L106">        Budget savedBudget = budgetRepository.save(budget);</span>
+<span class="fc" id="L107">        log.info(&quot;Budget added successfully with ID: {}&quot;, savedBudget.getId());</span>
+
+<span class="fc" id="L109">        return savedBudget;</span>
+    }
+
+    @Override
+    public List&lt;BudgetResponse&gt; getBudgets(String userEmail) {
+<span class="fc" id="L114">        log.info(&quot;Retrieving budgets for user: {}&quot;, userEmail);</span>
+<span class="fc" id="L115">        Long userId = getUserIdFromHeader();</span>
+        
+        // Get all active budgets for user (not filtered by current date)
+<span class="fc" id="L118">        List&lt;Budget&gt; budgets = budgetRepository.findByUserId(userId).stream()</span>
+<span class="fc" id="L119">                .filter(budget -&gt; Boolean.TRUE.equals(budget.getActive()))</span>
+<span class="fc" id="L120">                .collect(Collectors.toList());</span>
+
+        // Fetch categories for mapping
+<span class="fc" id="L123">        List&lt;CategoryDTO&gt; categories = categoryServiceClient.getCategories(userEmail);</span>
+<span class="fc" id="L124">        Map&lt;Long, String&gt; categoryMap = categories.stream()</span>
+<span class="fc" id="L125">                .collect(Collectors.toMap(CategoryDTO::getId, CategoryDTO::getName));</span>
+
+        // Convert to BudgetResponse with calculated fields
+<span class="fc" id="L128">        return budgets.stream().map(budget -&gt; {</span>
+<span class="fc" id="L129">            BudgetResponse response = new BudgetResponse();</span>
+<span class="fc" id="L130">            response.setId(budget.getId());</span>
+<span class="fc" id="L131">            response.setName(budget.getName());</span>
+<span class="fc" id="L132">            response.setAmount(budget.getAmount());</span>
+<span class="fc" id="L133">            response.setSpent(budget.getSpent());</span>
+<span class="fc" id="L134">            response.setCategoryId(budget.getCategoryId());</span>
+<span class="fc" id="L135">            response.setAlertThreshold(budget.getAlertThreshold());</span>
+<span class="fc" id="L136">            response.setCategoryName(categoryMap.getOrDefault(budget.getCategoryId(), &quot;Unknown&quot;));</span>
+<span class="fc" id="L137">            response.setStartDate(budget.getStartDate());</span>
+<span class="fc" id="L138">            response.setEndDate(budget.getEndDate());</span>
+
+            // Calculate percentage with safety checks
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            double budgetAmount = budget.getAmount() != null ? budget.getAmount() : 0.0;</span>
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">            double spentAmount = budget.getSpent() != null ? budget.getSpent() : 0.0;</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">            double percentage = budgetAmount &gt; 0 ? (spentAmount / budgetAmount) * 100 : 0;</span>
+            
+            // Ensure percentage is not negative
+<span class="fc" id="L146">            percentage = Math.max(0.0, percentage);</span>
+            
+<span class="fc" id="L148">            response.setPercentageUsed(percentage);</span>
+
+            // Fixed alert calculation logic - compare spent percentage with alert threshold percentage
+<span class="fc" id="L151">            double alertThresholdPercentage = (budget.getAlertThreshold() / budgetAmount) * 100;</span>
+            
+            // Determine status and color with corrected logic
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            if (percentage &gt; 100) {</span>
+<span class="fc" id="L155">                response.setStatus(&quot;OVERSPENT&quot;);</span>
+<span class="fc" id="L156">                response.setStatusColor(&quot;red&quot;);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            } else if (percentage &gt;= 100) {</span>
+<span class="fc" id="L158">                response.setStatus(&quot;EXCEEDED&quot;);</span>
+<span class="fc" id="L159">                response.setStatusColor(&quot;red&quot;);</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">            } else if (percentage &gt;= alertThresholdPercentage) {</span>
+<span class="fc" id="L161">                response.setStatus(&quot;WARNING&quot;);</span>
+<span class="fc" id="L162">                response.setStatusColor(&quot;orange&quot;);</span>
+            } else {
+<span class="fc" id="L164">                response.setStatus(&quot;SAFE&quot;);</span>
+<span class="fc" id="L165">                response.setStatusColor(&quot;green&quot;);</span>
+            }
+
+<span class="fc" id="L168">            return response;</span>
+<span class="fc" id="L169">        }).collect(Collectors.toList());</span>
+    }
+
+    @Override
+    @Transactional
+    public Budget updateBudget(Long id, String userEmail, BudgetRequest request) {
+<span class="fc" id="L175">        log.info(&quot;Updating budget {} for user: {}&quot;, id, userEmail);</span>
+
+<span class="fc" id="L177">        Budget budget = budgetRepository.findById(id)</span>
+<span class="fc" id="L178">                .orElseThrow(() -&gt; new BudgetException(&quot;Budget not found&quot;));</span>
+
+<span class="fc" id="L180">        Long userId = getUserIdFromHeader();</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (!budget.getUserId().equals(userId)) {</span>
+<span class="fc" id="L182">            throw new SecurityException(&quot;Unauthorized to update this budget&quot;);</span>
+        }
+
+        // Handle custom category creation
+<span class="fc" id="L186">        Long categoryId = request.getCategoryId();</span>
+<span class="pc bpc" id="L187" title="1 of 4 branches missed.">        if (request.getCustomCategoryName() != null &amp;&amp; !request.getCustomCategoryName().trim().isEmpty()) {</span>
+            try {
+<span class="fc" id="L189">                CategoryDTO newCategory = new CategoryDTO();</span>
+<span class="fc" id="L190">                newCategory.setName(request.getCustomCategoryName());</span>
+<span class="fc" id="L191">                newCategory.setType(&quot;EXPENSE&quot;);</span>
+<span class="fc" id="L192">                CategoryDTO createdCategory = categoryServiceClient.createCategory(userEmail, newCategory);</span>
+<span class="fc" id="L193">                categoryId = createdCategory.getId();</span>
+<span class="fc" id="L194">                log.info(&quot;Created custom category with ID: {}&quot;, categoryId);</span>
+<span class="nc" id="L195">            } catch (Exception e) {</span>
+<span class="nc" id="L196">                log.error(&quot;Failed to create custom category: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L197">                throw new RuntimeException(&quot;Failed to create custom category&quot;);</span>
+<span class="fc" id="L198">            }</span>
+        }
+
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">        if (categoryId == null) {</span>
+<span class="nc" id="L202">            throw new IllegalArgumentException(&quot;Category ID is required&quot;);</span>
+        }
+
+        // Validate category exists
+        try {
+<span class="fc" id="L207">            categoryServiceClient.getCategoryById(userEmail, categoryId);</span>
+<span class="nc" id="L208">        } catch (Exception e) {</span>
+<span class="nc" id="L209">            throw new IllegalArgumentException(&quot;Invalid category ID: &quot; + categoryId, e);</span>
+<span class="fc" id="L210">        }</span>
+
+<span class="fc" id="L212">        budget.setName(request.getName());</span>
+<span class="fc" id="L213">        budget.setAmount(request.getAmount());</span>
+<span class="fc" id="L214">        budget.setCategoryId(categoryId);</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">        budget.setAlertThreshold(request.getAlertThreshold() != null ? request.getAlertThreshold() : budget.getAlertThreshold());</span>
+<span class="fc" id="L216">        budget.setUpdatedAt(java.time.LocalDateTime.now());</span>
+
+<span class="fc" id="L218">        Budget updatedBudget = budgetRepository.save(budget);</span>
+<span class="fc" id="L219">        log.info(&quot;Budget updated successfully with ID: {}&quot;, id);</span>
+
+<span class="fc" id="L221">        return updatedBudget;</span>
+    }
+
+    @Override
+    @Transactional
+    public void deleteBudget(Long id, String userEmail) {
+<span class="fc" id="L227">        log.info(&quot;Deleting budget {} for user: {}&quot;, id, userEmail);</span>
+
+<span class="fc" id="L229">        Budget budget = budgetRepository.findById(id)</span>
+<span class="fc" id="L230">                .orElseThrow(() -&gt; new BudgetException(&quot;Budget not found&quot;));</span>
+
+<span class="fc" id="L232">        Long userId = getUserIdFromHeader();</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (!budget.getUserId().equals(userId)) {</span>
+<span class="fc" id="L234">            throw new SecurityException(&quot;Unauthorized to delete this budget&quot;);</span>
+        }
+
+<span class="fc" id="L237">        budgetRepository.delete(budget);</span>
+<span class="fc" id="L238">        log.info(&quot;Budget deleted successfully with ID: {}&quot;, id);</span>
+<span class="fc" id="L239">    }</span>
+
+    @Override
+    @Transactional
+    public void updateSpentAmount(Long userId, Long categoryId, Double amount, String date, String userEmail) {
+<span class="fc" id="L244">        log.info(&quot;Updating spent amount for user: {}, categoryId: {}, amount: {}, date: {}&quot;, userId, categoryId, amount, date);</span>
+
+        LocalDate expenseDate;
+        try {
+<span class="fc" id="L248">            expenseDate = LocalDate.parse(date);</span>
+<span class="fc" id="L249">        } catch (Exception e) {</span>
+<span class="fc" id="L250">            log.error(&quot;Invalid date format provided: {}. Expected format: yyyy-MM-dd&quot;, date);</span>
+<span class="fc" id="L251">            throw new IllegalArgumentException(&quot;Invalid date format: &quot; + date + &quot;. Expected format: yyyy-MM-dd&quot;);</span>
+<span class="fc" id="L252">        }</span>
+
+<span class="fc" id="L254">        List&lt;Budget&gt; budgets = budgetRepository.findActiveBudgetsByUserIdAndDate(userId, expenseDate);</span>
+<span class="fc" id="L255">        log.info(&quot;Found {} active budgets for user: {} on date: {}&quot;, budgets.size(), userId, expenseDate);</span>
+
+<span class="fc" id="L257">        boolean budgetFound = false;</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        for (Budget budget : budgets) {</span>
+<span class="fc" id="L259">            log.debug(&quot;Checking budget ID: {}, categoryId: {}, requested categoryId: {}&quot;, budget.getId(), budget.getCategoryId(), categoryId);</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">            if (categoryId.equals(budget.getCategoryId())) {</span>
+<span class="fc" id="L261">                budgetFound = true;</span>
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">                double currentSpent = budget.getSpent() != null ? budget.getSpent() : 0.0;</span>
+<span class="fc" id="L263">                double newSpent = currentSpent + amount;</span>
+
+                // Ensure spent amount never goes negative
+<span class="fc" id="L266">                newSpent = Math.max(0.0, newSpent);</span>
+
+<span class="fc" id="L268">                budget.setSpent(newSpent);</span>
+<span class="fc" id="L269">                budget.setUpdatedAt(java.time.LocalDateTime.now());</span>
+
+                // Check budget completion percentage with corrected calculation
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">                double budgetAmount = budget.getAmount() != null ? budget.getAmount() : 0.0;</span>
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">                double budgetPercentage = budgetAmount &gt; 0 ? (newSpent / budgetAmount) * 100 : 0;</span>
+<span class="fc" id="L274">                budgetPercentage = Math.max(0.0, budgetPercentage);</span>
+
+                // Calculate alert threshold percentage
+<span class="fc" id="L277">                double alertThresholdPercentage = (budget.getAlertThreshold() / budgetAmount) * 100;</span>
+
+                // Send notification at 80% completion (only once)
+<span class="fc bfc" id="L280" title="All 4 branches covered.">                if (budgetPercentage &gt;= alertThresholdPercentage &amp;&amp; Boolean.FALSE.equals(budget.getIsEightyPercentNotified())) {</span>
+<span class="fc" id="L281">                    log.info(&quot;Budget reached alert threshold ({}%) for budget ID: {}&quot;, Math.round(budgetPercentage), budget.getId());</span>
+
+<span class="fc" id="L283">                    sendNotification(userId, userEmail, </span>
+                        &quot;Budget Alert&quot;, 
+<span class="fc" id="L285">                        &quot;Budget '&quot; + budget.getName() + &quot;' has reached &quot; + Math.round(alertThresholdPercentage) + &quot;%! Spent: $&quot; + String.format(&quot;%.2f&quot;, newSpent) + &quot; of $&quot; + String.format(&quot;%.2f&quot;, budgetAmount) + &quot; (&quot; + Math.round(budgetPercentage) + &quot;%)&quot;,</span>
+                        &quot;WARNING&quot;,
+<span class="fc" id="L287">                        expenseDate.atStartOfDay());</span>
+
+<span class="fc" id="L289">                    budget.setIsEightyPercentNotified(true);</span>
+                }
+
+                // Send notification when budget reaches 100% (only once)
+<span class="fc bfc" id="L293" title="All 4 branches covered.">                if (budgetPercentage &gt;= 100.0 &amp;&amp; Boolean.FALSE.equals(budget.getIsHundredPercentNotified())) {</span>
+<span class="fc" id="L294">                    log.info(&quot;Budget reached 100% for budget ID: {}&quot;, budget.getId());</span>
+
+<span class="fc" id="L296">                    sendNotification(userId, userEmail, </span>
+                        &quot;Budget Limit Reached&quot;, 
+<span class="fc" id="L298">                        &quot;Budget '&quot; + budget.getName() + &quot;' has been fully utilized! Spent: $&quot; + String.format(&quot;%.2f&quot;, newSpent) + &quot; of $&quot; + String.format(&quot;%.2f&quot;, budgetAmount) + &quot; (&quot; + Math.round(budgetPercentage) + &quot;%)&quot;,</span>
+                        &quot;ERROR&quot;,
+<span class="fc" id="L300">                        expenseDate.atStartOfDay());</span>
+
+<span class="fc" id="L302">                    budget.setIsHundredPercentNotified(true);</span>
+                }
+
+                // NEW: Send overspending alert when budget exceeds 100% (only once)
+<span class="pc bpc" id="L306" title="1 of 4 branches missed.">                if (budgetPercentage &gt; 100.0 &amp;&amp; Boolean.FALSE.equals(budget.getIsOverspentNotified())) {</span>
+<span class="fc" id="L307">                    log.info(&quot;Budget is overspent ({}%) for budget ID: {}&quot;, Math.round(budgetPercentage), budget.getId());</span>
+
+<span class="fc" id="L309">                    sendNotification(userId, userEmail, </span>
+                        &quot;Budget Overspending Alert&quot;, 
+<span class="fc" id="L311">                        &quot;Budget '&quot; + budget.getName() + &quot;' is overspent by &quot; + Math.round(budgetPercentage - 100) + &quot;%! Spent: $&quot; + String.format(&quot;%.2f&quot;, newSpent) + &quot; of $&quot; + String.format(&quot;%.2f&quot;, budgetAmount) + &quot; (&quot; + Math.round(budgetPercentage) + &quot;%)&quot;,</span>
+                        &quot;CRITICAL&quot;,
+<span class="fc" id="L313">                        expenseDate.atStartOfDay());</span>
+
+<span class="fc" id="L315">                    budget.setIsOverspentNotified(true);</span>
+                }
+
+<span class="fc" id="L318">                budgetRepository.save(budget);</span>
+<span class="fc" id="L319">                log.info(&quot;Updated spent amount for budget ID: {} from {} to {}&quot;, budget.getId(), currentSpent, newSpent);</span>
+<span class="fc" id="L320">                break;</span>
+            }
+<span class="nc" id="L322">        }</span>
+
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (!budgetFound) {</span>
+<span class="fc" id="L325">            log.warn(&quot;No active budget found for categoryId: {} and userId: {} on date: {}. Budget will not be updated.&quot;, categoryId, userId, expenseDate);</span>
+        }
+<span class="fc" id="L327">    }</span>
+
+    private void sendNotification(Long userId, String userEmail, String title, String message, String type, LocalDateTime budgetExceededDate) {
+        try {
+<span class="fc" id="L331">            NotificationRequest notificationRequest = new NotificationRequest();</span>
+<span class="fc" id="L332">            notificationRequest.setTitle(title);</span>
+<span class="fc" id="L333">            notificationRequest.setMessage(message);</span>
+<span class="fc" id="L334">            notificationRequest.setType(type);</span>
+<span class="fc" id="L335">            notificationRequest.setCategory(&quot;BUDGET&quot;);</span>
+<span class="fc" id="L336">            notificationRequest.setIsRead(false);</span>
+<span class="fc" id="L337">            notificationRequest.setCreatedAt(budgetExceededDate);</span>
+
+<span class="fc" id="L339">            notificationServiceClient.createNotification(String.valueOf(userId), userEmail, notificationRequest);</span>
+<span class="fc" id="L340">            log.info(&quot;Notification sent via Feign client: {}&quot;, title);</span>
+<span class="fc" id="L341">        } catch (Exception e) {</span>
+<span class="fc" id="L342">            log.error(&quot;Failed to send notification via Feign client: {}&quot;, e.getMessage());</span>
+            // Don't rethrow - budget update should succeed even if notification fails
+<span class="fc" id="L344">        }</span>
+<span class="fc" id="L345">    }</span>
+
+    private Long getUserIdFromHeader() {
+<span class="fc" id="L348">        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();</span>
+<span class="pc bpc" id="L349" title="1 of 2 branches missed.">        if (attributes == null) {</span>
+<span class="nc" id="L350">            throw new RuntimeException(&quot;Request context not available&quot;);</span>
+        }
+        
+<span class="fc" id="L353">        HttpServletRequest request = attributes.getRequest();</span>
+<span class="fc" id="L354">        String userIdHeader = request.getHeader(&quot;X-User-Id&quot;);</span>
+        
+<span class="pc bpc" id="L356" title="2 of 4 branches missed.">        if (userIdHeader == null || userIdHeader.isEmpty()) {</span>
+<span class="nc" id="L357">            throw new RuntimeException(&quot;Missing X-User-Id header. Use API Gateway for proper authentication.&quot;);</span>
+        }
+        
+        try {
+<span class="fc" id="L361">            return Long.valueOf(userIdHeader);</span>
+<span class="nc" id="L362">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L363">            throw new RuntimeException(&quot;Invalid X-User-Id header: &quot; + userIdHeader);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RazorpayService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">payment-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.payment.service</a> &gt; <span class="el_source">RazorpayService.java</span></div><h1>RazorpayService.java</h1><pre class="source lang-java linenums">package com.spendsmart.payment.service;
+
+import com.razorpay.Order;
+import com.razorpay.RazorpayClient;
+import com.razorpay.RazorpayException;
+import lombok.extern.slf4j.Slf4j;
+import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+<span class="fc" id="L20">@Slf4j</span>
+public class RazorpayService {
+
+    private final RazorpayClient razorpayClient;
+    private final String razorpaySecret;
+
+<span class="fc" id="L26">    public RazorpayService(@Value(&quot;${razorpay.key}&quot;) String key,</span>
+                          @Value(&quot;${razorpay.secret}&quot;) String secret) {
+        try {
+<span class="fc" id="L29">            this.razorpayClient = new RazorpayClient(key, secret);</span>
+<span class="fc" id="L30">            this.razorpaySecret = secret;</span>
+<span class="fc" id="L31">            log.info(&quot;Razorpay client initialized successfully&quot;);</span>
+<span class="pc" id="L32">        } catch (RazorpayException e) {</span>
+<span class="nc" id="L33">            log.error(&quot;Failed to initialize Razorpay client: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L34">            throw new RuntimeException(&quot;Failed to initialize Razorpay client&quot;, e);</span>
+        }
+<span class="fc" id="L36">    }</span>
+
+    public Map&lt;String, Object&gt; createOrder() {
+        try {
+<span class="fc" id="L40">            JSONObject orderRequest = new JSONObject();</span>
+<span class="fc" id="L41">            orderRequest.put(&quot;amount&quot;, 2000); // ₹20 in paise</span>
+<span class="fc" id="L42">            orderRequest.put(&quot;currency&quot;, &quot;INR&quot;);</span>
+<span class="fc" id="L43">            orderRequest.put(&quot;receipt&quot;, &quot;order_&quot; + System.currentTimeMillis());</span>
+
+<span class="fc" id="L45">            Order order = razorpayClient.orders.create(orderRequest);</span>
+
+<span class="fc" id="L47">            Map&lt;String, Object&gt; response = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L48">            response.put(&quot;orderId&quot;, order.get(&quot;id&quot;));</span>
+<span class="fc" id="L49">            response.put(&quot;amount&quot;, order.get(&quot;amount&quot;));</span>
+<span class="fc" id="L50">            response.put(&quot;currency&quot;, order.get(&quot;currency&quot;));</span>
+
+<span class="fc" id="L52">            String orderId = order.get(&quot;id&quot;).toString();</span>
+<span class="fc" id="L53">            log.info(&quot;Razorpay order created: {}&quot;, orderId);</span>
+<span class="fc" id="L54">            return response;</span>
+
+<span class="fc" id="L56">        } catch (RazorpayException e) {</span>
+<span class="fc" id="L57">            log.error(&quot;Failed to create Razorpay order: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L58">            throw new RuntimeException(&quot;Failed to create Razorpay order&quot;, e);</span>
+        }
+    }
+
+    public boolean verifyPayment(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature) {
+        try {
+            // Validate inputs first
+<span class="fc bfc" id="L65" title="All 6 branches covered.">            if (razorpayOrderId == null || razorpayPaymentId == null || razorpaySignature == null ||</span>
+<span class="fc bfc" id="L66" title="All 6 branches covered.">                razorpayOrderId.trim().isEmpty() || razorpayPaymentId.trim().isEmpty() || razorpaySignature.trim().isEmpty()) {</span>
+<span class="fc" id="L67">                log.warn(&quot;Invalid input parameters for payment verification&quot;);</span>
+<span class="fc" id="L68">                return false;</span>
+            }
+
+<span class="fc" id="L71">            String data = razorpayOrderId + &quot;|&quot; + razorpayPaymentId;</span>
+<span class="fc" id="L72">            log.debug(&quot;Verification data: {}&quot;, data);</span>
+<span class="fc" id="L73">            log.debug(&quot;Received signature: {}&quot;, razorpaySignature);</span>
+            
+<span class="fc" id="L75">            Mac sha256_HMAC = Mac.getInstance(&quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L76">            SecretKeySpec secret_key = new SecretKeySpec(razorpaySecret.getBytes(StandardCharsets.UTF_8), &quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L77">            sha256_HMAC.init(secret_key);</span>
+<span class="fc" id="L78">            byte[] signatureBytes = sha256_HMAC.doFinal(data.getBytes(StandardCharsets.UTF_8));</span>
+            
+            // Convert to hex string to match Razorpay's signature format
+<span class="fc" id="L81">            StringBuilder hexString = new StringBuilder();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            for (byte b : signatureBytes) {</span>
+<span class="fc" id="L83">                String hex = Integer.toHexString(0xff &amp; b);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (hex.length() == 1) {</span>
+<span class="fc" id="L85">                    hexString.append('0');</span>
+                }
+<span class="fc" id="L87">                hexString.append(hex);</span>
+            }
+<span class="fc" id="L89">            String generatedSignature = hexString.toString();</span>
+            
+<span class="fc" id="L91">            log.debug(&quot;Generated signature: {}&quot;, generatedSignature);</span>
+
+<span class="fc" id="L93">            boolean isValid = generatedSignature.equals(razorpaySignature);</span>
+
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            if (isValid) {</span>
+<span class="fc" id="L96">                log.info(&quot;Payment verification successful for order: {}&quot;, razorpayOrderId);</span>
+<span class="fc" id="L97">            } else {</span>
+<span class="fc" id="L98">                log.warn(&quot;Payment verification failed for order: {}&quot;, razorpayOrderId);</span>
+<span class="fc" id="L99">                log.warn(&quot;Expected: {}, Got: {}&quot;, generatedSignature, razorpaySignature);</span>
+            }
+
+<span class="fc" id="L102">            return isValid;</span>
+
+<span class="nc" id="L104">        } catch (Exception e) {</span>
+<span class="nc" id="L105">            log.error(&quot;Error verifying payment: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L106">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

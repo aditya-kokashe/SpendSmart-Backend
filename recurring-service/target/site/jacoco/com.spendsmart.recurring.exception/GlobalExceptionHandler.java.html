@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">recurring-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.recurring.exception</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.spendsmart.recurring.exception;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+<span class="fc" id="L14">@Slf4j</span>
+<span class="fc" id="L15">public class GlobalExceptionHandler {</span>
+
+    @ExceptionHandler(RecurringRuleNotFoundException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleRecurringRuleNotFound(RecurringRuleNotFoundException e) {
+<span class="fc" id="L19">        log.error(&quot;Recurring rule not found: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L21">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L22">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L23">        errorResponse.put(&quot;status&quot;, HttpStatus.NOT_FOUND.value());</span>
+<span class="fc" id="L24">        errorResponse.put(&quot;error&quot;, &quot;Recurring Rule Not Found&quot;);</span>
+<span class="fc" id="L25">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L26">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L28">        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(ReminderNotFoundException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleReminderNotFound(ReminderNotFoundException e) {
+<span class="fc" id="L33">        log.error(&quot;Reminder not found: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L35">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L36">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L37">        errorResponse.put(&quot;status&quot;, HttpStatus.NOT_FOUND.value());</span>
+<span class="fc" id="L38">        errorResponse.put(&quot;error&quot;, &quot;Reminder Not Found&quot;);</span>
+<span class="fc" id="L39">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L40">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L42">        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(InvalidReminderException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleInvalidReminder(InvalidReminderException e) {
+<span class="fc" id="L47">        log.error(&quot;Invalid reminder: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L49">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L50">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L51">        errorResponse.put(&quot;status&quot;, HttpStatus.BAD_REQUEST.value());</span>
+<span class="fc" id="L52">        errorResponse.put(&quot;error&quot;, &quot;Invalid Reminder&quot;);</span>
+<span class="fc" id="L53">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L54">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L56">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(RecurringException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleRecurringException(RecurringException e) {
+<span class="fc" id="L61">        log.error(&quot;Recurring service error: {}&quot;, e.getMessage(), e);</span>
+        
+<span class="fc" id="L63">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L64">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L65">        errorResponse.put(&quot;status&quot;, HttpStatus.INTERNAL_SERVER_ERROR.value());</span>
+<span class="fc" id="L66">        errorResponse.put(&quot;error&quot;, &quot;Recurring Service Error&quot;);</span>
+<span class="fc" id="L67">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L68">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L70">        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleIllegalArgumentException(IllegalArgumentException e) {
+<span class="fc" id="L75">        log.error(&quot;Illegal argument: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L77">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L78">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L79">        errorResponse.put(&quot;status&quot;, HttpStatus.BAD_REQUEST.value());</span>
+<span class="fc" id="L80">        errorResponse.put(&quot;error&quot;, &quot;Invalid Argument&quot;);</span>
+<span class="fc" id="L81">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L82">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L84">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleRuntimeException(RuntimeException e) {
+<span class="fc" id="L89">        log.error(&quot;Runtime exception: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L91">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L92">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L93">        errorResponse.put(&quot;status&quot;, HttpStatus.BAD_REQUEST.value());</span>
+<span class="fc" id="L94">        errorResponse.put(&quot;error&quot;, &quot;Bad Request&quot;);</span>
+<span class="fc" id="L95">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L96">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L98">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(NullPointerException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleNullPointerException(NullPointerException e) {
+<span class="fc" id="L103">        log.error(&quot;Null pointer exception: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L105">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L106">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L107">        errorResponse.put(&quot;status&quot;, HttpStatus.BAD_REQUEST.value());</span>
+<span class="fc" id="L108">        errorResponse.put(&quot;error&quot;, &quot;Bad Request&quot;);</span>
+<span class="fc" id="L109">        errorResponse.put(&quot;message&quot;, &quot;Required field is missing or null: &quot; + e.getMessage());</span>
+<span class="fc" id="L110">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L112">        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleSecurityException(SecurityException e) {
+<span class="fc" id="L117">        log.error(&quot;Security exception: {}&quot;, e.getMessage());</span>
+        
+<span class="fc" id="L119">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L120">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L121">        errorResponse.put(&quot;status&quot;, HttpStatus.UNAUTHORIZED.value());</span>
+<span class="fc" id="L122">        errorResponse.put(&quot;error&quot;, &quot;Unauthorized&quot;);</span>
+<span class="fc" id="L123">        errorResponse.put(&quot;message&quot;, e.getMessage());</span>
+<span class="fc" id="L124">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L126">        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleGenericException(Exception e) {
+<span class="fc" id="L131">        log.error(&quot;Unexpected error: {}&quot;, e.getMessage(), e);</span>
+        
+<span class="fc" id="L133">        Map&lt;String, Object&gt; errorResponse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L134">        errorResponse.put(&quot;timestamp&quot;, LocalDateTime.now());</span>
+<span class="fc" id="L135">        errorResponse.put(&quot;status&quot;, HttpStatus.INTERNAL_SERVER_ERROR.value());</span>
+<span class="fc" id="L136">        errorResponse.put(&quot;error&quot;, &quot;Internal Server Error&quot;);</span>
+<span class="fc" id="L137">        errorResponse.put(&quot;message&quot;, &quot;An unexpected error occurred. Please try again later.&quot;);</span>
+<span class="fc" id="L138">        errorResponse.put(&quot;path&quot;, &quot;/api/recurring&quot;);</span>
+        
+<span class="fc" id="L140">        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

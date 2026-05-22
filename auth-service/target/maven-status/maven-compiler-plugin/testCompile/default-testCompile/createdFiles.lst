@@ -1,0 +1,5 @@
+com\spendsmart\auth\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\auth\service\OtpServiceImplTest.class
+com\spendsmart\auth\controller\AuthControllerTest.class
+com\spendsmart\auth\security\JwtUtilTest.class
+com\spendsmart\auth\service\AuthServiceImplTest.class

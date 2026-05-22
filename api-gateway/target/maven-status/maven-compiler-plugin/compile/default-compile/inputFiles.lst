@@ -1,0 +1,6 @@
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\config\GatewayRouteConfig.java
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\config\CorsConfig.java
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\exception\GlobalExceptionHandler.java
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\ApiGatewayApplication.java
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\filter\AuthFilter.java
+C:\Users\Admin\Desktop\SpendSmart - Copy\backend\api-gateway\src\main\java\com\spendsmart\gateway\security\JwtUtil.java

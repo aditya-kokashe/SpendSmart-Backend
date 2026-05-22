@@ -1,0 +1,16 @@
+com\spendsmart\category\entity\Category.class
+com\spendsmart\category\config\FeignConfig.class
+com\spendsmart\category\entity\CategoryType.class
+com\spendsmart\category\exception\CategoryNotFoundException.class
+com\spendsmart\category\service\UserService.class
+com\spendsmart\category\service\CategoryServiceImpl.class
+com\spendsmart\category\controller\CategoryController.class
+com\spendsmart\category\config\OpenAPIConfig.class
+com\spendsmart\category\exception\DuplicateCategoryException.class
+com\spendsmart\category\repository\CategoryRepository.class
+com\spendsmart\category\service\UserServiceImpl.class
+com\spendsmart\category\CategoryServiceApplication.class
+com\spendsmart\category\dto\CategoryRequest.class
+com\spendsmart\category\exception\GlobalExceptionHandler.class
+com\spendsmart\category\exception\UnauthorizedException.class
+com\spendsmart\category\service\CategoryService.class

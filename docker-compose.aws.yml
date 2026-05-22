@@ -1,0 +1,391 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: spendsmart-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: hinata2320
+      MYSQL_DATABASE: spendsmart
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - spendsmart-network
+    command: --innodb-buffer-pool-size=64M --max-connections=50
+    deploy:
+      resources:
+        limits:
+          memory: 300M
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-phinata2320"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7.2-alpine
+    container_name: spendsmart-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: spendsmart-rabbitmq
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Admin Service
+  admin-service:
+    image: adityakokashe/admin-service:latest
+    container_name: spendsmart-admin-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: admin-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: admin-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ADMIN_EMAIL: adityakokashe007@gmail.com
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Expense Service
+  expense-service:
+    image: adityakokashe/expense-service:latest
+    container_name: spendsmart-expense-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: expense-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: expense-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Income Service
+  income-service:
+    image: adityakokashe/income-service:latest
+    container_name: spendsmart-income-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: income-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: income-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Category Service
+  category-service:
+    image: adityakokashe/category-service:latest
+    container_name: spendsmart-category-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: category-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: category-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Budget Service
+  budget-service:
+    image: adityakokashe/budget-service:latest
+    container_name: spendsmart-budget-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: budget-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: budget-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Analytics Service
+  analytics-service:
+    image: adityakokashe/analytics-service:latest
+    container_name: spendsmart-analytics-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: analytics-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: analytics-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Notification Service
+  notification-service:
+    image: adityakokashe/notification-service:latest
+    container_name: spendsmart-notification-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: notification-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: notification-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MAIL_USERNAME: adityakokashe007@gmail.com
+      MAIL_PASSWORD: ybyl vwjd jjea kghb
+      MAIL_FROM: spendsmart@admin.com
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Payment Service
+  payment-service:
+    image: adityakokashe/payment-service:latest
+    container_name: spendsmart-payment-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: payment-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: payment-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RAZORPAY_KEY: rzp_test_ShPOygkf7zPBfF
+      RAZORPAY_SECRET: SIuEkAE6HEiZ2qKm7na722au
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Recurring Service
+  recurring-service:
+    image: adityakokashe/recurring-service:latest
+    container_name: spendsmart-recurring-service
+    entrypoint: ["java", "-Xms64m", "-Xmx192m", "-jar", "app.jar"]
+    environment:
+      SPRING_APPLICATION_NAME: recurring-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://100.48.97.64:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: recurring-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: 3.90.18.35
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/spendsmart?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: hinata2320
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - spendsmart-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  rabbitmq_data:
+
+networks:
+  spendsmart-network:
+    driver: bridge

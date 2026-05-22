@@ -1,0 +1,6 @@
+com\spendsmart\gateway\ApiGatewayApplication.class
+com\spendsmart\gateway\config\GatewayRouteConfig.class
+com\spendsmart\gateway\exception\GlobalExceptionHandler.class
+com\spendsmart\gateway\security\JwtUtil.class
+com\spendsmart\gateway\filter\AuthFilter.class
+com\spendsmart\gateway\config\CorsConfig.class

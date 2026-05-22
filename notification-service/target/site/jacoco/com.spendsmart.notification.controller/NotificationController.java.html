@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">notification-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.notification.controller</a> &gt; <span class="el_source">NotificationController.java</span></div><h1>NotificationController.java</h1><pre class="source lang-java linenums">package com.spendsmart.notification.controller;
+
+import com.spendsmart.notification.dto.NotificationRequest;
+import com.spendsmart.notification.entity.Notification;
+import com.spendsmart.notification.service.NotificationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/notifications&quot;)
+<span class="fc" id="L20">@RequiredArgsConstructor</span>
+<span class="fc" id="L21">@Slf4j</span>
+@Tag(name = &quot;Notification Management&quot;, description = &quot;APIs for managing notifications&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class NotificationController {
+
+    private final NotificationService notificationService;
+
+    private void validateEmailHeader(String email) {
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">        if (email == null || email.isEmpty()) {</span>
+<span class="fc" id="L30">            log.error(&quot;Missing X-User-Email header&quot;);</span>
+<span class="fc" id="L31">            throw new RuntimeException(&quot;Missing X-User-Email header. Use API Gateway or provide header manually (e.g., user@example.com)&quot;);</span>
+        }
+<span class="fc" id="L33">    }</span>
+
+    @PostMapping
+    @Operation(summary = &quot;Create a new notification&quot;)
+    public Notification createNotification(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @Valid @RequestBody NotificationRequest request) {
+
+<span class="fc" id="L44">        validateEmailHeader(email);</span>
+<span class="fc" id="L45">        log.info(&quot;Creating notification for user: {}&quot;, email);</span>
+<span class="fc" id="L46">        return notificationService.addNotification(email, request);</span>
+    }
+
+    @GetMapping
+    @Operation(summary = &quot;Get all notifications for user&quot;)
+    public List&lt;Notification&gt; getNotifications(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId) {
+
+<span class="fc" id="L57">        validateEmailHeader(email);</span>
+<span class="fc" id="L58">        log.info(&quot;Retrieving notifications for user: {}&quot;, email);</span>
+<span class="fc" id="L59">        return notificationService.getNotifications(email);</span>
+    }
+
+    @PutMapping(&quot;/{id}/read&quot;)
+    @Operation(summary = &quot;Mark notification as read&quot;)
+    public Notification markAsRead(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id) {
+
+<span class="fc" id="L71">        validateEmailHeader(email);</span>
+<span class="fc" id="L72">        log.info(&quot;Marking notification {} as read for user: {}&quot;, id, email);</span>
+<span class="fc" id="L73">        return notificationService.markAsRead(id, email);</span>
+    }
+
+    @PutMapping(&quot;/read-all&quot;)
+    @Operation(summary = &quot;Mark all notifications as read&quot;)
+    public void markAllAsRead(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId) {
+
+<span class="fc" id="L84">        validateEmailHeader(email);</span>
+<span class="fc" id="L85">        log.info(&quot;Marking all notifications as read for user: {}&quot;, email);</span>
+<span class="fc" id="L86">        notificationService.markAllAsRead(email);</span>
+<span class="fc" id="L87">    }</span>
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Delete notification&quot;)
+    public void deleteNotification(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId,
+            @PathVariable Long id) {
+
+<span class="fc" id="L98">        validateEmailHeader(email);</span>
+<span class="fc" id="L99">        log.info(&quot;Deleting notification {} for user: {}&quot;, id, email);</span>
+<span class="fc" id="L100">        notificationService.deleteNotification(id, email);</span>
+<span class="fc" id="L101">    }</span>
+
+    @GetMapping(&quot;/unread-count&quot;)
+    @Operation(summary = &quot;Get unread notification count&quot;)
+    public Map&lt;String, Long&gt; getUnreadCount(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User ID (required: use API Gateway or provide manually)&quot;, example = &quot;1&quot;)
+            @RequestHeader(value = &quot;X-User-Id&quot;, required = false) String userId) {
+
+<span class="fc" id="L111">        validateEmailHeader(email);</span>
+<span class="fc" id="L112">        log.info(&quot;Getting unread count for user: {}&quot;, email);</span>
+<span class="fc" id="L113">        long count = notificationService.getUnreadCount(email);</span>
+<span class="fc" id="L114">        return Map.of(&quot;count&quot;, count);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

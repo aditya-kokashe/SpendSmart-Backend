@@ -1,0 +1,4 @@
+com\spendsmart\category\service\CategoryServiceImplTest.class
+com\spendsmart\category\controller\CategoryControllerTest.class
+com\spendsmart\category\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\category\service\UserServiceImplTest.class

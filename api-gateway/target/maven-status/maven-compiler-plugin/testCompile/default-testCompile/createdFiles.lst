@@ -1,0 +1,5 @@
+com\spendsmart\gateway\JwtFilterTest.class
+com\spendsmart\gateway\GatewaySecurityTest.class
+com\spendsmart\gateway\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\gateway\security\JwtUtilTest.class
+com\spendsmart\gateway\GatewayRoutesTest.class

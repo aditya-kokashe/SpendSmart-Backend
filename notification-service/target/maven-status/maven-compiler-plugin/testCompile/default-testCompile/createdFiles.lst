@@ -1,0 +1,3 @@
+com\spendsmart\notification\service\NotificationServiceImplTest.class
+com\spendsmart\notification\controller\NotificationControllerTest.class
+com\spendsmart\notification\exception\GlobalExceptionHandlerTest.class

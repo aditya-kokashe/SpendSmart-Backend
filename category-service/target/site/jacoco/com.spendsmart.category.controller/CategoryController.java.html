@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CategoryController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">category-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.category.controller</a> &gt; <span class="el_source">CategoryController.java</span></div><h1>CategoryController.java</h1><pre class="source lang-java linenums">package com.spendsmart.category.controller;
+
+import com.spendsmart.category.dto.CategoryRequest;
+import com.spendsmart.category.entity.Category;
+import com.spendsmart.category.entity.CategoryType;
+import com.spendsmart.category.repository.CategoryRepository;
+import com.spendsmart.category.service.CategoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping(&quot;/api/categories&quot;)
+@RequiredArgsConstructor
+<span class="fc" id="L24">@Slf4j</span>
+@Tag(name = &quot;Category Management&quot;, description = &quot;APIs for managing categories&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class CategoryController {
+
+    private final CategoryService categoryService;
+    private final CategoryRepository categoryRepository;
+
+    private void validateEmailHeader(String email) {
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">        if (email == null || email.isEmpty()) {</span>
+<span class="fc" id="L34">            log.error(&quot;Missing X-User-Email header&quot;);</span>
+<span class="fc" id="L35">            throw new RuntimeException(&quot;Missing X-User-Email header. Use API Gateway or provide header manually (e.g., user@example.com)&quot;);</span>
+        }
+<span class="fc" id="L37">    }</span>
+
+    private void validateAdminRole(String role) {
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (!&quot;ADMIN&quot;.equals(role)) {</span>
+<span class="fc" id="L41">            log.error(&quot;Access denied for role: {}&quot;, role);</span>
+<span class="fc" id="L42">            throw new RuntimeException(&quot;Access Denied: ADMIN role required&quot;);</span>
+        }
+<span class="fc" id="L44">    }</span>
+
+    @Operation(summary = &quot;Create a new category&quot;)
+    @PostMapping
+    public Category createCategory(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Valid @RequestBody CategoryRequest request) {
+
+<span class="fc" id="L53">        validateEmailHeader(email);</span>
+<span class="fc" id="L54">        log.info(&quot;Creating category for user: {}&quot;, email);</span>
+<span class="fc" id="L55">        return categoryService.createCategory(email, request);</span>
+    }
+
+    @GetMapping
+    @Operation(summary = &quot;Get all categories for user&quot;)
+    public List&lt;Category&gt; getCategories(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email) {
+
+<span class="fc" id="L64">        validateEmailHeader(email);</span>
+<span class="fc" id="L65">        log.info(&quot;Retrieving categories for user: {}&quot;, email);</span>
+<span class="fc" id="L66">        return categoryService.getCategories(email);</span>
+    }
+
+    @GetMapping(&quot;/type/{type}&quot;)
+    @Operation(summary = &quot;Get categories by type for user&quot;)
+    public List&lt;Category&gt; getCategoriesByType(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @PathVariable CategoryType type) {
+
+<span class="fc" id="L76">        validateEmailHeader(email);</span>
+<span class="fc" id="L77">        return categoryService.getCategoriesByType(email, type);</span>
+    }
+
+    @PutMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Update category&quot;)
+    public Category updateCategory(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @PathVariable Long id,
+            @RequestBody CategoryRequest request) {
+
+<span class="fc" id="L88">        validateEmailHeader(email);</span>
+<span class="fc" id="L89">        return categoryService.updateCategory(id, email, request);</span>
+    }
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Delete category&quot;)
+    public void deleteCategory(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @PathVariable Long id) {
+
+<span class="fc" id="L99">        validateEmailHeader(email);</span>
+<span class="fc" id="L100">        log.info(&quot;Deleting category {} for user: {}&quot;, id, email);</span>
+<span class="fc" id="L101">        categoryService.deleteCategory(id, email);</span>
+<span class="fc" id="L102">    }</span>
+
+    @GetMapping(&quot;/{id}&quot;)
+    @Operation(summary = &quot;Get category by ID (for validation)&quot;)
+    public Category getCategoryById(
+            @Parameter(description = &quot;User email (required: use API Gateway or provide manually)&quot;, example = &quot;user@example.com&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @PathVariable Long id) {
+
+<span class="fc" id="L111">        validateEmailHeader(email);</span>
+<span class="fc" id="L112">        return categoryService.getCategoryById(id);</span>
+    }
+
+    // ==================== ADMIN ENDPOINTS ====================
+
+    @GetMapping(&quot;/admin/all&quot;)
+    @Operation(summary = &quot;Get all categories (admin only)&quot;)
+    public List&lt;Category&gt; getAllCategories(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role) {
+
+<span class="fc" id="L125">        validateAdminRole(role);</span>
+<span class="fc" id="L126">        log.info(&quot;Admin {} retrieving all categories&quot;, email);</span>
+<span class="fc" id="L127">        return categoryRepository.findAll();</span>
+    }
+
+    @GetMapping(&quot;/admin/user/{userEmail}&quot;)
+    @Operation(summary = &quot;Get categories for specific user (admin only)&quot;)
+    public List&lt;Category&gt; getUserCategories(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @PathVariable String userEmail) {
+
+<span class="fc" id="L139">        validateAdminRole(role);</span>
+<span class="fc" id="L140">        log.info(&quot;Admin {} retrieving categories for user: {}&quot;, email, userEmail);</span>
+<span class="fc" id="L141">        return categoryService.getCategories(userEmail);</span>
+    }
+
+    @DeleteMapping(&quot;/admin/{id}&quot;)
+    @Operation(summary = &quot;Delete any category (admin only)&quot;)
+    public void deleteAnyCategory(
+            @Parameter(description = &quot;User email from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Email&quot;, required = false) String email,
+            @Parameter(description = &quot;User role from JWT token&quot;)
+            @RequestHeader(value = &quot;X-User-Role&quot;, required = false) String role,
+            @PathVariable Long id) {
+
+<span class="fc" id="L153">        validateAdminRole(role);</span>
+<span class="fc" id="L154">        log.info(&quot;Admin {} deleting category {}&quot;, email, id);</span>
+<span class="fc" id="L155">        categoryRepository.deleteById(id);</span>
+<span class="fc" id="L156">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

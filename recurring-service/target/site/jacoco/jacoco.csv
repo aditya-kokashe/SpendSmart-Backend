@@ -1,0 +1,9 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+recurring-service,com.spendsmart.recurring.service,DueDateReminderServiceImpl,39,363,8,12,5,86,8,18,0,16
+recurring-service,com.spendsmart.recurring.service,RecurringRuleServiceImpl,63,735,5,34,6,147,5,29,0,13
+recurring-service,com.spendsmart.recurring.exception,RecurringRuleNotFoundException,5,4,0,0,2,2,1,1,1,1
+recurring-service,com.spendsmart.recurring.exception,ReminderNotFoundException,5,4,0,0,2,2,1,1,1,1
+recurring-service,com.spendsmart.recurring.exception,RecurringException,5,4,0,0,2,2,1,1,1,1
+recurring-service,com.spendsmart.recurring.exception,GlobalExceptionHandler,0,387,0,0,0,74,0,11,0,11
+recurring-service,com.spendsmart.recurring.exception,InvalidReminderException,5,4,0,0,2,2,1,1,1,1
+recurring-service,com.spendsmart.recurring.controller,RecurringController,18,131,3,5,5,25,3,9,0,8

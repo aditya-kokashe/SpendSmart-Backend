@@ -1,0 +1,4 @@
+com\spendsmart\recurring\service\RecurringRuleServiceImplTest.class
+com\spendsmart\recurring\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\recurring\controller\RecurringControllerTest.class
+com\spendsmart\recurring\service\DueDateReminderServiceImplTest.class

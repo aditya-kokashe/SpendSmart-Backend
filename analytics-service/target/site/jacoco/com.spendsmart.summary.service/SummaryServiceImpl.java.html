@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SummaryServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">analytics-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.summary.service</a> &gt; <span class="el_source">SummaryServiceImpl.java</span></div><h1>SummaryServiceImpl.java</h1><pre class="source lang-java linenums">package com.spendsmart.summary.service;
+
+import com.spendsmart.summary.client.CategoryServiceClient;
+import com.spendsmart.summary.client.ExpenseServiceClient;
+import com.spendsmart.summary.client.IncomeServiceClient;
+import com.spendsmart.summary.dto.SummaryResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+<span class="fc" id="L20">@RequiredArgsConstructor</span>
+<span class="fc" id="L21">@Slf4j</span>
+public class SummaryServiceImpl implements SummaryService {
+
+    private final IncomeServiceClient incomeServiceClient;
+    private final ExpenseServiceClient expenseServiceClient;
+    private final CategoryServiceClient categoryServiceClient;
+
+    @Override
+    @Cacheable(value = &quot;summary&quot;, key = &quot;#email&quot;)
+    public SummaryResponse getSummary(String email, String userId) {
+<span class="fc" id="L31">        log.info(&quot;Generating summary for user: {}&quot;, email);</span>
+
+        // Call Income Service using Feign
+<span class="fc" id="L34">        List&lt;Map&lt;String, Object&gt;&gt; incomes = incomeServiceClient.getIncomes(email, userId);</span>
+
+        // Call Expense Service using Feign
+<span class="fc" id="L37">        List&lt;Map&lt;String, Object&gt;&gt; expenses = expenseServiceClient.getExpenses(email, userId);</span>
+
+        // Null safety
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (incomes == null) incomes = List.of();</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (expenses == null) expenses = List.of();</span>
+
+        // Calculation
+<span class="fc" id="L44">        double totalIncome = incomes.stream()</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">                .filter(i -&gt; i.get(&quot;amount&quot;) != null)</span>
+<span class="fc" id="L46">                .mapToDouble(i -&gt; Double.parseDouble(i.get(&quot;amount&quot;).toString()))</span>
+<span class="fc" id="L47">                .sum();</span>
+
+<span class="fc" id="L49">        double totalExpense = expenses.stream()</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                .filter(e -&gt; e.get(&quot;amount&quot;) != null)</span>
+<span class="fc" id="L51">                .mapToDouble(e -&gt; Double.parseDouble(e.get(&quot;amount&quot;).toString()))</span>
+<span class="fc" id="L52">                .sum();</span>
+
+<span class="fc" id="L54">        double balance = totalIncome - totalExpense;</span>
+
+        // Category breakdown - map categoryId to category names
+<span class="fc" id="L57">        Map&lt;Long, Double&gt; categoryBreakdownById = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L58">        expenses.forEach(e -&gt; {</span>
+<span class="fc bfc" id="L59" title="All 4 branches covered.">            if (e.get(&quot;categoryId&quot;) != null &amp;&amp; e.get(&quot;amount&quot;) != null) {</span>
+<span class="fc" id="L60">                Long categoryId = Long.parseLong(e.get(&quot;categoryId&quot;).toString());</span>
+<span class="fc" id="L61">                Double amount = Double.parseDouble(e.get(&quot;amount&quot;).toString());</span>
+<span class="fc" id="L62">                categoryBreakdownById.put(categoryId, categoryBreakdownById.getOrDefault(categoryId, 0.0) + amount);</span>
+            }
+<span class="fc" id="L64">        });</span>
+
+        // Fetch category names and map to breakdown
+<span class="fc" id="L67">        Map&lt;String, Double&gt; categoryBreakdown = new HashMap&lt;&gt;();</span>
+        try {
+<span class="fc" id="L69">            List&lt;Map&lt;String, Object&gt;&gt; categories = categoryServiceClient.getCategories(email, userId);</span>
+<span class="fc" id="L70">            Map&lt;Long, String&gt; categoryMap = categories.stream()</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">                    .filter(c -&gt; c.get(&quot;id&quot;) != null)</span>
+<span class="fc" id="L72">                    .collect(Collectors.toMap(</span>
+<span class="fc" id="L73">                            c -&gt; Long.parseLong(c.get(&quot;id&quot;).toString()),</span>
+<span class="fc" id="L74">                            c -&gt; c.get(&quot;name&quot;).toString()</span>
+                    ));
+            
+<span class="fc" id="L77">            categoryBreakdownById.forEach((categoryId, amount) -&gt; {</span>
+<span class="fc" id="L78">                String categoryName = categoryMap.getOrDefault(categoryId, &quot;Unknown&quot;);</span>
+<span class="fc" id="L79">                categoryBreakdown.put(categoryName, amount);</span>
+<span class="fc" id="L80">            });</span>
+<span class="fc" id="L81">        } catch (Exception e) {</span>
+<span class="fc" id="L82">            log.warn(&quot;Failed to fetch category names for breakdown&quot;, e);</span>
+<span class="fc" id="L83">            categoryBreakdownById.forEach((categoryId, amount) -&gt; {</span>
+<span class="fc" id="L84">                categoryBreakdown.put(&quot;Category &quot; + categoryId, amount);</span>
+<span class="fc" id="L85">            });</span>
+<span class="fc" id="L86">        }</span>
+
+        // Monthly spending (current month)
+<span class="fc" id="L89">        YearMonth currentMonth = YearMonth.now();</span>
+<span class="fc" id="L90">        LocalDate startOfMonth = currentMonth.atDay(1);</span>
+<span class="fc" id="L91">        LocalDate endOfMonth = currentMonth.atEndOfMonth();</span>
+<span class="fc" id="L92">        double monthlySpending = expenses.stream()</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">                .filter(e -&gt; e.get(&quot;date&quot;) != null)</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                .filter(e -&gt; e.get(&quot;amount&quot;) != null)</span>
+<span class="fc" id="L95">                .filter(e -&gt; {</span>
+<span class="fc" id="L96">                    LocalDate expenseDate = LocalDate.parse(e.get(&quot;date&quot;).toString());</span>
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">                    return !expenseDate.isBefore(startOfMonth) &amp;&amp; !expenseDate.isAfter(endOfMonth);</span>
+                })
+<span class="fc" id="L99">                .mapToDouble(e -&gt; Double.parseDouble(e.get(&quot;amount&quot;).toString()))</span>
+<span class="fc" id="L100">                .sum();</span>
+
+        // Find top spending category
+<span class="fc" id="L103">        String topCategory = &quot;None&quot;;</span>
+<span class="fc" id="L104">        Map&lt;Long, Double&gt; categorySpending = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L105">        expenses.forEach(e -&gt; {</span>
+<span class="fc bfc" id="L106" title="All 4 branches covered.">            if (e.get(&quot;categoryId&quot;) != null &amp;&amp; e.get(&quot;amount&quot;) != null) {</span>
+<span class="fc" id="L107">                Long categoryId = Long.parseLong(e.get(&quot;categoryId&quot;).toString());</span>
+<span class="fc" id="L108">                Double amount = Double.parseDouble(e.get(&quot;amount&quot;).toString());</span>
+<span class="fc" id="L109">                categorySpending.put(categoryId, categorySpending.getOrDefault(categoryId, 0.0) + amount);</span>
+            }
+<span class="fc" id="L111">        });</span>
+
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!categorySpending.isEmpty()) {</span>
+<span class="fc" id="L114">            Map.Entry&lt;Long, Double&gt; topEntry = categorySpending.entrySet().stream()</span>
+<span class="fc" id="L115">                    .max(Map.Entry.comparingByValue())</span>
+<span class="fc" id="L116">                    .orElse(null);</span>
+
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">            if (topEntry != null) {</span>
+                try {
+<span class="fc" id="L120">                    List&lt;Map&lt;String, Object&gt;&gt; categories = categoryServiceClient.getCategories(email, userId);</span>
+<span class="fc" id="L121">                    Map&lt;Long, String&gt; categoryMap = categories.stream()</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                            .filter(c -&gt; c.get(&quot;id&quot;) != null)</span>
+<span class="fc" id="L123">                            .collect(Collectors.toMap(</span>
+<span class="fc" id="L124">                                    c -&gt; Long.parseLong(c.get(&quot;id&quot;).toString()),</span>
+<span class="fc" id="L125">                                    c -&gt; c.get(&quot;name&quot;).toString()</span>
+                            ));
+<span class="fc" id="L127">                    topCategory = categoryMap.getOrDefault(topEntry.getKey(), &quot;Unknown&quot;);</span>
+<span class="fc" id="L128">                } catch (Exception e) {</span>
+<span class="fc" id="L129">                    log.warn(&quot;Failed to fetch category names&quot;, e);</span>
+<span class="fc" id="L130">                    topCategory = &quot;Unknown&quot;;</span>
+<span class="fc" id="L131">                }</span>
+            }
+        }
+
+        // Calculate overspending amount if balance is negative
+<span class="fc" id="L136">        double overspendingAmount = 0.0;</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (balance &lt; 0) {</span>
+<span class="fc" id="L138">            overspendingAmount = Math.abs(balance);</span>
+        }
+
+        // Generate advice
+        String advice;
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (balance &lt; 0) {</span>
+<span class="fc" id="L144">            advice = &quot;You are overspending. Reduce expenses in &quot; + topCategory + &quot; category.&quot;;</span>
+        } else {
+<span class="fc" id="L146">            advice = &quot;You are within budget. Keep it up!&quot;;</span>
+        }
+
+        // Monthly comparison for last 6 months
+<span class="fc" id="L150">        List&lt;Map&lt;String, Object&gt;&gt; monthlyComparison = new java.util.ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        for (int monthOffset = 5; monthOffset &gt;= 0; monthOffset--) {</span>
+<span class="fc" id="L152">            YearMonth targetMonth = YearMonth.now().minusMonths(monthOffset);</span>
+<span class="fc" id="L153">            LocalDate monthStart = targetMonth.atDay(1);</span>
+<span class="fc" id="L154">            LocalDate monthEnd = targetMonth.atEndOfMonth();</span>
+            
+<span class="fc" id="L156">            double monthIncome = incomes.stream()</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                    .filter(income -&gt; income.get(&quot;date&quot;) != null)</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                    .filter(income -&gt; income.get(&quot;amount&quot;) != null)</span>
+<span class="fc" id="L159">                    .filter(income -&gt; {</span>
+<span class="fc" id="L160">                        LocalDate incomeDate = LocalDate.parse(income.get(&quot;date&quot;).toString());</span>
+<span class="fc bfc" id="L161" title="All 4 branches covered.">                        return !incomeDate.isBefore(monthStart) &amp;&amp; !incomeDate.isAfter(monthEnd);</span>
+                    })
+<span class="fc" id="L163">                    .mapToDouble(income -&gt; Double.parseDouble(income.get(&quot;amount&quot;).toString()))</span>
+<span class="fc" id="L164">                    .sum();</span>
+            
+<span class="fc" id="L166">            double monthExpense = expenses.stream()</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">                    .filter(expense -&gt; expense.get(&quot;date&quot;) != null)</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                    .filter(expense -&gt; expense.get(&quot;amount&quot;) != null)</span>
+<span class="fc" id="L169">                    .filter(expense -&gt; {</span>
+<span class="fc" id="L170">                        LocalDate expenseDate = LocalDate.parse(expense.get(&quot;date&quot;).toString());</span>
+<span class="fc bfc" id="L171" title="All 4 branches covered.">                        return !expenseDate.isBefore(monthStart) &amp;&amp; !expenseDate.isAfter(monthEnd);</span>
+                    })
+<span class="fc" id="L173">                    .mapToDouble(expense -&gt; Double.parseDouble(expense.get(&quot;amount&quot;).toString()))</span>
+<span class="fc" id="L174">                    .sum();</span>
+            
+<span class="fc" id="L176">            String monthLabel = targetMonth.getMonth().toString().substring(0, 3) + &quot; &quot; + targetMonth.getYear();</span>
+<span class="fc" id="L177">            monthlyComparison.add(Map.of(&quot;month&quot;, monthLabel, &quot;income&quot;, monthIncome, &quot;expense&quot;, monthExpense));</span>
+        }
+
+<span class="fc" id="L180">        SummaryResponse response = new SummaryResponse();</span>
+<span class="fc" id="L181">        response.setTotalIncome(totalIncome);</span>
+<span class="fc" id="L182">        response.setTotalExpense(totalExpense);</span>
+<span class="fc" id="L183">        response.setBalance(balance);</span>
+<span class="fc" id="L184">        response.setCategoryBreakdown(categoryBreakdown);</span>
+<span class="fc" id="L185">        response.setMonthlyComparison(monthlyComparison);</span>
+<span class="fc" id="L186">        response.setMonthlySpending(monthlySpending);</span>
+<span class="fc" id="L187">        response.setTopCategory(topCategory);</span>
+<span class="fc" id="L188">        response.setOverspendingAmount(overspendingAmount);</span>
+<span class="fc" id="L189">        response.setAdvice(advice);</span>
+
+<span class="fc" id="L191">        log.info(&quot;Summary generated successfully for user: {}&quot;, email);</span>
+<span class="fc" id="L192">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

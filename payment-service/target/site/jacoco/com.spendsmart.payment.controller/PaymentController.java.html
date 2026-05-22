@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">payment-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.payment.controller</a> &gt; <span class="el_source">PaymentController.java</span></div><h1>PaymentController.java</h1><pre class="source lang-java linenums">package com.spendsmart.payment.controller;
+
+import com.spendsmart.payment.dto.PaymentVerifyRequest;
+import com.spendsmart.payment.dto.PaymentVerifyResponse;
+import com.spendsmart.payment.entity.PremiumPayment;
+import com.spendsmart.payment.repository.PremiumPaymentRepository;
+import com.spendsmart.payment.service.RazorpayService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/payments&quot;)
+@RequiredArgsConstructor
+<span class="fc" id="L22">@Slf4j</span>
+@Tag(name = &quot;Payment Gateway&quot;, description = &quot;Razorpay payment gateway APIs&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class PaymentController {
+
+    private final RazorpayService razorpayService;
+    private final PremiumPaymentRepository premiumPaymentRepository;
+
+    @PostMapping(&quot;/create-order&quot;)
+    @Operation(summary = &quot;Create Razorpay order for premium payment&quot;)
+    public Map&lt;String, Object&gt; createOrder(
+            @RequestHeader(&quot;X-User-Email&quot;) String email,
+            @RequestHeader(&quot;X-User-Id&quot;) String userId) {
+
+<span class="fc" id="L36">        log.info(&quot;Creating Razorpay order for user: {} (ID: {})&quot;, email, userId);</span>
+<span class="fc" id="L37">        return razorpayService.createOrder();</span>
+    }
+
+    @PostMapping(&quot;/verify&quot;)
+    @Operation(summary = &quot;Verify Razorpay payment and mark user as premium&quot;)
+    public PaymentVerifyResponse verifyPayment(
+            @RequestHeader(&quot;X-User-Email&quot;) String email,
+            @RequestHeader(&quot;X-User-Id&quot;) String userId,
+            @Valid @RequestBody PaymentVerifyRequest request) {
+
+<span class="fc" id="L47">        log.info(&quot;Verifying payment for user: {} (ID: {}), order: {}&quot;, email, userId, request.getRazorpayOrderId());</span>
+
+<span class="fc" id="L49">        boolean isValid = razorpayService.verifyPayment(</span>
+<span class="fc" id="L50">            request.getRazorpayOrderId(),</span>
+<span class="fc" id="L51">            request.getRazorpayPaymentId(),</span>
+<span class="fc" id="L52">            request.getRazorpaySignature()</span>
+        );
+
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (isValid) {</span>
+            try {
+<span class="fc" id="L57">                PremiumPayment premiumPayment = premiumPaymentRepository.findByUserEmail(email)</span>
+<span class="fc" id="L58">                    .orElse(new PremiumPayment());</span>
+
+<span class="fc" id="L60">                premiumPayment.setUserEmail(email);</span>
+<span class="fc" id="L61">                premiumPayment.setIsPremium(true);</span>
+<span class="fc" id="L62">                premiumPayment.setRazorpayOrderId(request.getRazorpayOrderId());</span>
+<span class="fc" id="L63">                premiumPayment.setRazorpayPaymentId(request.getRazorpayPaymentId());</span>
+<span class="fc" id="L64">                premiumPayment.setUpdatedAt(LocalDateTime.now());</span>
+
+<span class="fc bfc" id="L66" title="All 2 branches covered.">                if (premiumPayment.getId() == null) {</span>
+<span class="fc" id="L67">                    premiumPayment.setCreatedAt(LocalDateTime.now());</span>
+                }
+
+<span class="fc" id="L70">                premiumPaymentRepository.save(premiumPayment);</span>
+<span class="fc" id="L71">                log.info(&quot;Premium set TRUE for user: {}&quot;, email);</span>
+<span class="fc" id="L72">                return new PaymentVerifyResponse(true, &quot;Payment verified successfully. User is now premium.&quot;);</span>
+<span class="fc" id="L73">            } catch (Exception e) {</span>
+<span class="fc" id="L74">                log.error(&quot;Error marking user as premium: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L75">                return new PaymentVerifyResponse(false, &quot;Payment verified but failed to update premium status.&quot;);</span>
+            }
+        } else {
+<span class="fc" id="L78">            log.warn(&quot;Payment verification failed for user: {}&quot;, email);</span>
+<span class="fc" id="L79">            return new PaymentVerifyResponse(false, &quot;Payment verification failed.&quot;);</span>
+        }
+    }
+
+    @GetMapping(&quot;/premium-status&quot;)
+    @Operation(summary = &quot;Check if user has premium status&quot;)
+    public Map&lt;String, Boolean&gt; getPremiumStatus(
+            @RequestHeader(&quot;X-User-Email&quot;) String email,
+            @RequestHeader(&quot;X-User-Id&quot;) String userId) {
+
+<span class="fc" id="L89">        log.info(&quot;Checking premium status for user: {} (ID: {})&quot;, email, userId);</span>
+<span class="fc" id="L90">        PremiumPayment payment = premiumPaymentRepository.findByUserEmail(email).orElse(null);</span>
+<span class="fc bfc" id="L91" title="All 4 branches covered.">        boolean isPremium = payment != null &amp;&amp; Boolean.TRUE.equals(payment.getIsPremium());</span>
+<span class="fc" id="L92">        return Map.of(&quot;isPremium&quot;, isPremium);</span>
+    }
+
+    @PostMapping(&quot;/cancel-premium&quot;)
+    @Operation(summary = &quot;Cancel premium subscription&quot;)
+    public Map&lt;String, String&gt; cancelPremium(
+            @RequestHeader(&quot;X-User-Email&quot;) String email,
+            @RequestHeader(&quot;X-User-Id&quot;) String userId) {
+
+<span class="nc" id="L101">        log.info(&quot;Cancelling premium for user: {} (ID: {})&quot;, email, userId);</span>
+        
+<span class="nc" id="L103">        PremiumPayment payment = premiumPaymentRepository.findByUserEmail(email)</span>
+<span class="nc" id="L104">            .orElseThrow(() -&gt; new RuntimeException(&quot;No premium subscription found for user&quot;));</span>
+        
+<span class="nc" id="L106">        payment.setIsPremium(false);</span>
+<span class="nc" id="L107">        payment.setUpdatedAt(LocalDateTime.now());</span>
+<span class="nc" id="L108">        premiumPaymentRepository.save(payment);</span>
+        
+<span class="nc" id="L110">        log.info(&quot;Premium cancelled for user: {}&quot;, email);</span>
+<span class="nc" id="L111">        return Map.of(&quot;message&quot;, &quot;Premium cancelled successfully&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

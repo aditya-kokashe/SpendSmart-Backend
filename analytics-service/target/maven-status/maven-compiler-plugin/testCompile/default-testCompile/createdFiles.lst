@@ -1,0 +1,3 @@
+com\spendsmart\summary\controller\SummaryControllerTest.class
+com\spendsmart\summary\exception\GlobalExceptionHandlerTest.class
+com\spendsmart\summary\service\SummaryServiceImplTest.class

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">budget-service</a> &gt; <a href="index.source.html" class="el_package">com.spendsmart.budget.exception</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.spendsmart.budget.exception;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+<span class="fc" id="L17">@Slf4j</span>
+<span class="fc" id="L18">public class GlobalExceptionHandler {</span>
+
+    @ExceptionHandler(BudgetException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleBudgetException(
+            BudgetException ex, WebRequest request) {
+        
+<span class="fc" id="L24">        log.error(&quot;Budget exception occurred: {}&quot;, ex.getMessage(), ex);</span>
+        
+<span class="fc" id="L26">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L27">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L28">                .status(HttpStatus.BAD_REQUEST.value())</span>
+<span class="fc" id="L29">                .error(&quot;Budget Error&quot;)</span>
+<span class="fc" id="L30">                .message(ex.getMessage())</span>
+<span class="fc" id="L31">                .path(request.getDescription(false))</span>
+<span class="fc" id="L32">                .build();</span>
+        
+<span class="fc" id="L34">        return ResponseEntity.badRequest().body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleValidationException(
+            MethodArgumentNotValidException ex, WebRequest request) {
+        
+<span class="fc" id="L41">        log.error(&quot;Validation exception occurred: {}&quot;, ex.getMessage());</span>
+        
+<span class="fc" id="L43">        Map&lt;String, String&gt; validationErrors = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L44">        ex.getBindingResult().getAllErrors().forEach(error -&gt; {</span>
+<span class="fc" id="L45">            String fieldName = ((FieldError) error).getField();</span>
+<span class="fc" id="L46">            String errorMessage = error.getDefaultMessage();</span>
+<span class="fc" id="L47">            validationErrors.put(fieldName, errorMessage);</span>
+<span class="fc" id="L48">        });</span>
+        
+<span class="fc" id="L50">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L51">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L52">                .status(HttpStatus.BAD_REQUEST.value())</span>
+<span class="fc" id="L53">                .error(&quot;Validation Error&quot;)</span>
+<span class="fc" id="L54">                .message(&quot;Request validation failed&quot;)</span>
+<span class="fc" id="L55">                .validationErrors(validationErrors)</span>
+<span class="fc" id="L56">                .path(request.getDescription(false))</span>
+<span class="fc" id="L57">                .build();</span>
+        
+<span class="fc" id="L59">        return ResponseEntity.badRequest().body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleIllegalArgumentException(
+            IllegalArgumentException ex, WebRequest request) {
+        
+<span class="fc" id="L66">        log.error(&quot;Illegal argument exception occurred: {}&quot;, ex.getMessage(), ex);</span>
+        
+<span class="fc" id="L68">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L69">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L70">                .status(HttpStatus.BAD_REQUEST.value())</span>
+<span class="fc" id="L71">                .error(&quot;Invalid Argument&quot;)</span>
+<span class="fc" id="L72">                .message(ex.getMessage())</span>
+<span class="fc" id="L73">                .path(request.getDescription(false))</span>
+<span class="fc" id="L74">                .build();</span>
+        
+<span class="fc" id="L76">        return ResponseEntity.badRequest().body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleRuntimeException(
+            RuntimeException ex, WebRequest request) {
+        
+<span class="fc" id="L83">        log.error(&quot;Runtime exception occurred: {}&quot;, ex.getMessage());</span>
+        
+<span class="fc" id="L85">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L86">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L87">                .status(HttpStatus.BAD_REQUEST.value())</span>
+<span class="fc" id="L88">                .error(&quot;Bad Request&quot;)</span>
+<span class="fc" id="L89">                .message(ex.getMessage())</span>
+<span class="fc" id="L90">                .path(request.getDescription(false))</span>
+<span class="fc" id="L91">                .build();</span>
+        
+<span class="fc" id="L93">        return ResponseEntity.badRequest().body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(NullPointerException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleNullPointerException(
+            NullPointerException ex, WebRequest request) {
+        
+<span class="fc" id="L100">        log.error(&quot;Null pointer exception occurred: {}&quot;, ex.getMessage());</span>
+        
+<span class="fc" id="L102">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L103">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L104">                .status(HttpStatus.BAD_REQUEST.value())</span>
+<span class="fc" id="L105">                .error(&quot;Bad Request&quot;)</span>
+<span class="fc" id="L106">                .message(&quot;Required field is missing or null: &quot; + ex.getMessage())</span>
+<span class="fc" id="L107">                .path(request.getDescription(false))</span>
+<span class="fc" id="L108">                .build();</span>
+        
+<span class="fc" id="L110">        return ResponseEntity.badRequest().body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleSecurityException(
+            SecurityException ex, WebRequest request) {
+        
+<span class="fc" id="L117">        log.error(&quot;Security exception occurred: {}&quot;, ex.getMessage());</span>
+        
+<span class="fc" id="L119">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L120">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L121">                .status(HttpStatus.UNAUTHORIZED.value())</span>
+<span class="fc" id="L122">                .error(&quot;Unauthorized&quot;)</span>
+<span class="fc" id="L123">                .message(ex.getMessage())</span>
+<span class="fc" id="L124">                .path(request.getDescription(false))</span>
+<span class="fc" id="L125">                .build();</span>
+        
+<span class="fc" id="L127">        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);</span>
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleGlobalException(
+            Exception ex, WebRequest request) {
+        
+<span class="fc" id="L134">        log.error(&quot;Unexpected exception occurred: {}&quot;, ex.getMessage(), ex);</span>
+        
+<span class="fc" id="L136">        ErrorResponse errorResponse = ErrorResponse.builder()</span>
+<span class="fc" id="L137">                .timestamp(LocalDateTime.now())</span>
+<span class="fc" id="L138">                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())</span>
+<span class="fc" id="L139">                .error(&quot;Internal Server Error&quot;)</span>
+<span class="fc" id="L140">                .message(&quot;An unexpected error occurred. Please try again later.&quot;)</span>
+<span class="fc" id="L141">                .path(request.getDescription(false))</span>
+<span class="fc" id="L142">                .build();</span>
+        
+<span class="fc" id="L144">        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);</span>
+    }
+
+<span class="fc" id="L147">    public static class ErrorResponse {</span>
+        private LocalDateTime timestamp;
+        private int status;
+        private String error;
+        private String message;
+        private Map&lt;String, String&gt; validationErrors;
+        private String path;
+
+        public static ErrorResponseBuilder builder() {
+<span class="fc" id="L156">            return new ErrorResponseBuilder();</span>
+        }
+
+<span class="fc" id="L159">        public LocalDateTime getTimestamp() { return timestamp; }</span>
+<span class="nc" id="L160">        public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }</span>
+
+<span class="fc" id="L162">        public int getStatus() { return status; }</span>
+<span class="nc" id="L163">        public void setStatus(int status) { this.status = status; }</span>
+
+<span class="fc" id="L165">        public String getError() { return error; }</span>
+<span class="nc" id="L166">        public void setError(String error) { this.error = error; }</span>
+
+<span class="fc" id="L168">        public String getMessage() { return message; }</span>
+<span class="nc" id="L169">        public void setMessage(String message) { this.message = message; }</span>
+
+<span class="fc" id="L171">        public Map&lt;String, String&gt; getValidationErrors() { return validationErrors; }</span>
+<span class="nc" id="L172">        public void setValidationErrors(Map&lt;String, String&gt; validationErrors) { this.validationErrors = validationErrors; }</span>
+
+<span class="fc" id="L174">        public String getPath() { return path; }</span>
+<span class="nc" id="L175">        public void setPath(String path) { this.path = path; }</span>
+
+<span class="fc" id="L177">        public static class ErrorResponseBuilder {</span>
+            private LocalDateTime timestamp;
+            private int status;
+            private String error;
+            private String message;
+            private Map&lt;String, String&gt; validationErrors;
+            private String path;
+
+            public ErrorResponseBuilder timestamp(LocalDateTime timestamp) {
+<span class="fc" id="L186">                this.timestamp = timestamp;</span>
+<span class="fc" id="L187">                return this;</span>
+            }
+
+            public ErrorResponseBuilder status(int status) {
+<span class="fc" id="L191">                this.status = status;</span>
+<span class="fc" id="L192">                return this;</span>
+            }
+
+            public ErrorResponseBuilder error(String error) {
+<span class="fc" id="L196">                this.error = error;</span>
+<span class="fc" id="L197">                return this;</span>
+            }
+
+            public ErrorResponseBuilder message(String message) {
+<span class="fc" id="L201">                this.message = message;</span>
+<span class="fc" id="L202">                return this;</span>
+            }
+
+            public ErrorResponseBuilder validationErrors(Map&lt;String, String&gt; validationErrors) {
+<span class="fc" id="L206">                this.validationErrors = validationErrors;</span>
+<span class="fc" id="L207">                return this;</span>
+            }
+
+            public ErrorResponseBuilder path(String path) {
+<span class="fc" id="L211">                this.path = path;</span>
+<span class="fc" id="L212">                return this;</span>
+            }
+
+            public ErrorResponse build() {
+<span class="fc" id="L216">                ErrorResponse response = new ErrorResponse();</span>
+<span class="fc" id="L217">                response.timestamp = this.timestamp;</span>
+<span class="fc" id="L218">                response.status = this.status;</span>
+<span class="fc" id="L219">                response.error = this.error;</span>
+<span class="fc" id="L220">                response.message = this.message;</span>
+<span class="fc" id="L221">                response.validationErrors = this.validationErrors;</span>
+<span class="fc" id="L222">                response.path = this.path;</span>
+<span class="fc" id="L223">                return response;</span>
+            }
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>
