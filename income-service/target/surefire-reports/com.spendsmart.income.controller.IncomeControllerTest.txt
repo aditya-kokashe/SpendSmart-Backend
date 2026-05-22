@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.spendsmart.income.controller.IncomeControllerTest
--------------------------------------------------------------------------------
-Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.94 s -- in com.spendsmart.income.controller.IncomeControllerTest
